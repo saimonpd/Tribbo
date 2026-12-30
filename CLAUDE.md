@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Tribbo es un bot de Discord y una web para la comunidad de un creador de contenido de Twitch. Un solo servidor de Discord y un solo canal. Habla con la persona en español.
+
+**Estado:** fase 1 (base del proyecto). Todavía no hay código de la aplicación; las fases están en `README.md`. Actualiza esta línea al cerrar cada fase.
+
+## Normas de la persona
+- **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
+- **`.env` no se lee ni se edita.** Las variables nuevas van en `.env.example`, y se avisa a la persona para que las rellene.
+- **A `main` solo se llega con un pull request que acepta la persona.** El repositorio es público: ni claves, ni correos, ni IPs, ni datos de la comunidad.
+
+## Comandos
+```bash
+python3.13 -m venv .venv                          # crear el entorno
+.venv/bin/pip install -r requirements.txt         # dependencias
+.venv/bin/python -m pytest                        # todos los tests
+.venv/bin/python -m pytest tests/test_x.py::test_y   # un solo test
+.venv/bin/ruff format . && .venv/bin/ruff check --fix .
+python3.13 -m unittest discover tests             # tests de los hooks, sin .venv
+.venv/bin/python scripts/check_env.py --online    # revisa .env sin enseñar valores
+```
+
+## Arquitectura (prevista)
+Dos procesos que comparten repositorio:
+- **API y web** (`tribbo/api`, `tribbo/web`): FastAPI, Jinja2 y HTMX. Es la única que accede a la base de datos.
+- **Bot** (`tribbo/bot`): discord.py. No toca la base de datos; llama a la API con `INTERNAL_API_TOKEN`.
+- **`tribbo/core`**: modelos y reglas de negocio, sin depender de Discord ni de HTTP. Un sorteo se comporta igual desde el botón de Discord que desde la web porque ambos pasan por aquí.
+
+Decisiones que afectan a varias partes:
+- **De la web al bot:** la API guarda tareas pendientes en la base de datos y el bot las recoge. Así no se pierden si el bot está apagado.
+- **Permisos:** se comprueban en la API en cada petición, según los roles de Discord. Ocultar un botón no es un permiso.
+- **Base de datos:** Postgres en Supabase. El esquema cambia solo con migraciones de Alembic. El MCP de Supabase es de lectura y apunta a desarrollo.
+- **Twitch:** se consulta su API cada minuto, porque los webhooks exigen HTTPS público y la web solo está en la red local. Quién es sub se sabe por el rol que da la integración de Twitch con Discord.
+- **Producción:** máquina virtual con Ubuntu Server en Proxmox, con dos servicios de systemd.
+
+## Cuando algo falle
+- Busca la causa real antes de tocar nada, y arregla eso, no el síntoma.
+- No tapes el error: nada de borrar o saltarse tests, silenciar excepciones ni desactivar hooks o reglas de `ruff` para que pase.
+- Después de arreglarlo, repite lo que fallaba y lanza los tests para confirmar que funciona y que no se ha roto otra cosa.
+- Revisa tu propio cambio: que sea la solución adecuada, lo más simple posible y sin problemas de seguridad.
+- Si el error puede repetirse, añade un test que lo cubra.
+- Si tras dos intentos sigue fallando, o la solución cambia el plan, para y explica qué pasa y qué opciones hay.
+- Cuenta siempre qué falló, por qué y cómo se ha resuelto.
+
+## Ramas y pull requests
+- `main` siempre funciona. Nadie hace commits ni push directos.
+- Una rama por pieza que se pueda revisar de una vez, no una por fase entera: `fase-2-base-de-datos`, `fase-2-login`. Arreglos sueltos: `arreglo-nombre-corto`.
+- Cada rama sale de `main` actualizado. No se encadena una rama sobre otra sin aceptar.
+- Cada rama acaba en un pull request con la plantilla de `.github/`. Los cambios que pida la persona van a la misma rama.
+- Lo acepta la persona con "Squash and merge". Después se borra la rama y se actualiza `main` en local.
+
+## Al cerrar cada pull request
+1. `tests`: cubre lo nuevo y ejecuta la batería completa.
+2. `revisor-codigo` y `seguridad`; si cambia la interfaz, también `accesibilidad`; si cambian textos visibles, `textos`.
+3. `creador-contenido`, solo en el último de cada fase: ideas de mejora. Se proponen a la persona, no se implementan sin su visto bueno.
+4. Corrige los problemas reales y resume a la persona lo que se descarta.
+5. `git`: commits, `CHANGELOG.md`, subida de la rama y texto del pull request. Nunca con hallazgos graves de `seguridad` abiertos.
+
+No los lances en cada edición: gastan mucho.

@@ -1,0 +1,18 @@
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = [".claude/skills"]
+
+[tool.ruff.lint]
+# ASYNC detecta llamadas bloqueantes en código async; S, fallos de seguridad comunes.
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+# Los hooks lanzan comandos fijos (ruff, git, pytest).
+".claude/hooks/**" = ["S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
