@@ -2,7 +2,7 @@
 
 Bot de Discord y web para la comunidad de un creador de contenido de Twitch: bienvenida, sorteos, avisos de directos, auditoría y panel de administración.
 
-**Estado:** fase 2 de 8. La API arranca y conecta con la base de datos; aún no hay web ni bot.
+**Estado:** fase 2 de 8. La web arranca y se puede entrar con Discord; aún no hay bot ni sorteos.
 
 ## Con qué está hecho
 
@@ -18,14 +18,14 @@ cp .env.example .env
 
 Para rellenar `.env`, sigue la [guía de Discord y Twitch](docs/crear-aplicaciones.md).
 
-## Arrancar la API
+## Arrancar la web
 
 ```bash
 .venv/bin/alembic upgrade head
-.venv/bin/uvicorn tribbo.api.app:create_app --factory --reload
+.venv/bin/uvicorn tribbo.api.app:create_app --factory --reload --no-access-log
 ```
 
-Abre <http://localhost:8000/health>. Si todo va bien, verás `{"status":"ok","database":"ok"}`.
+Abre <http://localhost:8000>. Para comprobar la base de datos, <http://localhost:8000/health> debe mostrar `{"status":"ok","database":"ok"}`.
 
 ## Fases
 
