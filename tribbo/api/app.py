@@ -10,14 +10,14 @@ from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI, Request, Response, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from tribbo.api import auth
+from tribbo.api import auth, internal
 from tribbo.api.discord import DiscordClient, DiscordError
 from tribbo.api.maintenance import run_daily
 from tribbo.core.config import Settings, get_settings
@@ -27,6 +27,7 @@ from tribbo.web.rendering import FOLDER, PageError, show_page_error
 
 logger = logging.getLogger(__name__)
 
+MAX_BODY = 100_000
 SECURITY_HEADERS = {
     # Solo se carga lo que sirve la propia web, y nadie puede incrustarla en otra.
     "Content-Security-Policy": (
@@ -51,6 +52,16 @@ async def health(request: Request, response: Response) -> dict[str, str]:
     return {"status": "ok", "database": "ok"}
 
 
+async def limit_body(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Rechaza cuerpos enormes antes de leerlos: se cargan en memoria sin mirar quién los manda."""
+    size = request.headers.get("content-length", "0")
+    if "transfer-encoding" in request.headers or not size.isdecimal() or int(size) > MAX_BODY:
+        return Response(status_code=status.HTTP_413_CONTENT_TOO_LARGE)
+    return await call_next(request)
+
+
 async def add_security_headers(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
@@ -63,7 +74,9 @@ async def add_security_headers(
     return response
 
 
-async def show_not_found(request: Request, error: HTTPException) -> HTMLResponse:
+async def show_not_found(request: Request, error: HTTPException) -> Response:
+    if request.url.path.startswith(internal.PREFIX):  # quien pregunta es el bot
+        return JSONResponse({"detail": error.detail}, error.status_code)
     page = PageError(
         error.status_code, "Esta página no existe", "Puede que el enlace esté mal escrito."
     )
@@ -119,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=settings.discord_redirect_uri.startswith("https://"),
     )
+    app.middleware("http")(limit_body)
     app.middleware("http")(add_security_headers)
     app.add_exception_handler(404, show_not_found)
     app.add_exception_handler(405, show_not_found)
@@ -127,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(DiscordError, show_discord_error)
 
     app.get("/health")(health)
+    app.include_router(internal.router)
     app.include_router(auth.router)
     app.include_router(pages.router)
     app.mount("/static", StaticFiles(directory=FOLDER / "static"), name="static")
