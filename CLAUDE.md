@@ -52,9 +52,9 @@ Decisiones que afectan a varias partes:
 ## Ramas y pull requests
 - `main` siempre funciona. Nadie hace commits ni push directos.
 - Una rama por pieza que se pueda revisar de una vez, no una por fase entera: `fase-2-base-de-datos`, `fase-2-login`. Arreglos sueltos: `arreglo-nombre-corto`.
-- Cada rama sale de `main` actualizado. No se encadena una rama sobre otra sin aceptar.
+- Cada rama sale de `main` actualizado. Excepción acordada para las fases 3 a 8: cada una sale de la anterior, porque la persona las revisa todas al final.
 - Cada rama acaba en un pull request con la plantilla de `.github/`. Los cambios que pida la persona van a la misma rama.
-- Lo acepta la persona con "Squash and merge". Después se borra la rama y se actualiza `main` en local.
+- Lo acepta la persona con "Squash and merge". Las ramas encadenadas se aceptan en orden y con "Create a merge commit": con squash, la siguiente daría conflictos. Después se borra la rama y se actualiza `main` en local.
 
 ## Al cerrar cada pull request
 1. `tests`: cubre lo nuevo y ejecuta la batería completa.

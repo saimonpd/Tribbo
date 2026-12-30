@@ -1,6 +1,7 @@
 """Llamadas a Discord que hace la API: login y consulta de miembros."""
 
 import time
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
@@ -15,6 +16,26 @@ UNKNOWN_MEMBER = 10007
 CACHE_SECONDS = 30
 # Espera tras un aviso de límite si Discord no dice cuánto.
 DEFAULT_WAIT_SECONDS = 5
+
+
+# Texto y anuncios.
+TEXT_CHANNELS = {0, 5}
+# Expulsar, banear, administrador, gestionar canales, servidor, mensajes, roles, webhooks y aislar.
+DANGEROUS_PERMISSIONS = (
+    1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 13 | 1 << 28 | 1 << 29 | 1 << 40
+)
+
+
+@dataclass(frozen=True)
+class Channel:
+    id: int
+    name: str
+
+
+@dataclass(frozen=True)
+class Role:
+    id: int
+    name: str
 
 
 class DiscordError(Exception):
@@ -95,6 +116,45 @@ class DiscordClient:
         self._members[user_id] = (now + CACHE_SECONDS, member)
         return member
 
+    async def get_channels(self) -> list[Channel]:
+        """Canales de texto y de anuncios, en el orden en que se ven en Discord."""
+        channels = [c for c in await self._get_guild("/channels") if c["type"] in TEXT_CHANNELS]
+        channels.sort(key=lambda c: c["position"])
+        return [Channel(int(c["id"]), c["name"]) for c in channels]
+
+    async def get_assignable_roles(self) -> list[Role]:
+        """Roles que el bot puede dar: por debajo del suyo y sin poderes de gestión.
+
+        Los de admin y moderación quedan fuera aunque el orden en Discord esté mal.
+        """
+        roles = {int(role["id"]): role for role in await self._get_guild("/roles")}
+        bot = await self._get_guild(f"/members/{self._settings.discord_client_id}")
+        top = max((roles[int(i)]["position"] for i in bot["roles"] if int(i) in roles), default=0)
+        excluded = {
+            self._settings.discord_guild_id,  # @everyone
+            self._settings.discord_admin_role_id,
+            self._settings.discord_mod_role_id,
+        }
+        assignable = [
+            role
+            for id_, role in roles.items()
+            if id_ not in excluded
+            and not role["managed"]
+            and role["position"] < top
+            and not int(role["permissions"]) & DANGEROUS_PERMISSIONS
+        ]
+        assignable.sort(key=lambda role: -role["position"])
+        return [Role(int(role["id"]), role["name"]) for role in assignable]
+
+    async def _get_guild(self, path: str) -> Any:
+        bot_token = self._settings.discord_bot_token.get_secret_value()
+        response = await self._request(
+            "GET",
+            f"/guilds/{self._settings.discord_guild_id}{path}",
+            headers={"Authorization": f"Bot {bot_token}"},
+        )
+        return self._json(response)
+
     async def _request(self, method: str, path: str, **options: Any) -> httpx.Response:
         # Insistir tras un aviso de límite puede acabar con la IP bloqueada, también para el bot.
         if time.monotonic() < self._blocked_until:
@@ -115,7 +175,7 @@ class DiscordClient:
             return DEFAULT_WAIT_SECONDS
 
     @staticmethod
-    def _json(response: httpx.Response) -> dict[str, Any]:
+    def _json(response: httpx.Response) -> Any:
         if not response.is_success:
             raise DiscordError(f"respuesta {response.status_code}")
         return response.json()
