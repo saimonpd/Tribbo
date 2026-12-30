@@ -1,0 +1,31 @@
+{% extends "panel_base.html" %}
+{% import "_form.html" as form %}
+{% block title %}{% if errors %}Error en los ajustes{% elif saved_notice %}Ajustes guardados{% else %}Ajustes{% endif %} | Tribbo{% endblock %}
+{% block panel %}
+<h1>Ajustes</h1>
+{% if saved_notice %}
+<p class="notice saved" role="status" tabindex="-1" autofocus>Ajustes guardados</p>
+{% endif %}
+{% if errors %}{{ form.error_summary(errors, labels) }}{% endif %}
+<form class="form" method="post" action="/admin/ajustes">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend><h2>Bienvenida</h2></legend>
+    {{ form.select_field(selects.welcome_channel_id) }}
+    {{ form.select_field(selects.welcome_role_id) }}
+    {{ form.textarea_field(
+      "welcome_message",
+      "Mensaje de bienvenida",
+      "Escribe {nombre} y {servidor} donde quieras: se cambian solos por el nombre de quien llega y el del servidor. Máximo " ~ max_message ~ " caracteres.",
+      message,
+      errors.welcome_message,
+    ) }}
+  </fieldset>
+  <fieldset>
+    <legend><h2>Sorteos y directos</h2></legend>
+    {{ form.select_field(selects.raffles_channel_id) }}
+    {{ form.select_field(selects.streams_channel_id) }}
+  </fieldset>
+  <button class="button" type="submit">Guardar ajustes</button>
+</form>
+{% endblock %}
