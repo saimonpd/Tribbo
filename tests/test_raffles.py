@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from tribbo.api.discord import DiscordError
+from tribbo.api import raffles as raffle_service
+from tribbo.api.discord import DiscordError, RateLimitedError
 from tribbo.api.raffles import RaffleService
 from tribbo.core import bot_tasks, raffles, server_settings
 from tribbo.core.members import Member
@@ -115,7 +116,7 @@ async def test_draw_picks_different_people_and_tells_the_bot(new_raffle, service
     raffle, draws = await state(raffle_id)
     assert raffle.status == "drawn"
     assert len({draw.member_id for draw in draws}) == 3
-    assert all(draw.claim_until - draw.drawn_at == timedelta(hours=24) for draw in draws)
+    assert all(draw.claim_until is None for draw in draws)
     async with sessions() as session:
         tasks = (await session.scalars(select(BotTask).order_by(BotTask.id.desc()))).first()
         actions = (await session.scalars(select(AuditEntry.action).order_by(AuditEntry.id))).all()
@@ -201,7 +202,12 @@ async def test_unclaimed_prizes_pass_on_until_nobody_is_left(new_raffle, service
     await service.draw(raffle_id, actor_id=ACTOR, source="web")
     first = (await state(raffle_id))[1][0].member_id
     late = datetime.now(UTC) + timedelta(hours=2)
+    await service.check(late)
+    assert len((await state(raffle_id))[1]) == 1  # sin anunciar no corre el plazo
     for _ in range(3):
+        async with sessions.begin() as session:
+            ids = [draw.id for draw in await raffles.draws(session, raffle_id)]
+            await raffles.announced(session, raffle_id, ids)
         await service.check(late)
     draws = (await state(raffle_id))[1]
     assert [draw.member_id for draw in draws] == [first, 3 - first]
@@ -279,3 +285,111 @@ async def test_choosing_a_channel_publishes_unfinished_raffles(new_raffle, sessi
     async with sessions() as session:
         tasks = await bot_tasks.pending(session)
     assert [(t.kind, t.payload) for t in tasks] == [("raffle.refresh", {"raffle_id": raffle_id})]
+
+
+async def test_the_deadline_starts_only_once_when_announced(new_raffle, service, sessions, state):
+    raffle_id = await new_raffle(people=1, claim_hours=24)
+    await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    draw = (await state(raffle_id))[1][0]
+    untils = []
+    for _ in range(2):  # el bot puede repetirlo si no le llega la respuesta
+        async with sessions.begin() as session:
+            await raffles.announced(session, raffle_id, [draw.id])
+        untils.append((await state(raffle_id))[1][0].claim_until)
+    assert untils[0] == untils[1]
+    assert timedelta(hours=23) < untils[0] - datetime.now(UTC) <= timedelta(hours=24)
+
+
+async def test_a_prize_claimed_meanwhile_is_not_taken_away(new_raffle, service, sessions, state):
+    raffle_id = await new_raffle(people=2, claim_hours=24)
+    await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    draw = (await state(raffle_id))[1][0]
+    async with sessions.begin() as session:
+        await raffles.claim(session, raffle_id, draw.member_id)
+    with pytest.raises(RaffleError, match="Acaban de reclamar"):
+        await service.redraw(draw.id, actor_id=ACTOR, source="web")
+    await service.redraw(draw.id, actor_id=ACTOR, source="web", even_if_claimed=True)
+    assert len((await state(raffle_id))[1]) == 2
+
+
+async def test_who_repeats_a_draw_cannot_win_it(new_raffle, service, state):
+    raffle_id = await new_raffle(people=2)
+    await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    draw = (await state(raffle_id))[1][0]
+    with pytest.raises(RaffleError, match="No queda nadie"):
+        await service.redraw(draw.id, actor_id=3 - draw.member_id, source="web")
+
+
+async def test_extending_the_deadline_at_the_last_moment_is_respected(
+    new_raffle, service, sessions, state
+):
+    raffle_id = await new_raffle(people=1)
+    old, _ = await state(raffle_id)
+    later = datetime.now(UTC) + timedelta(days=2)
+    async with sessions.begin() as session:
+        await raffles.edit(session, raffle_id, RaffleData(prize="Taza", ends_at=later), actor_id=1)
+    with pytest.raises(RaffleError, match="ampliado"):
+        await service._draw_on_time(old, old.ends_at)
+    assert (await state(raffle_id))[0].status == "open"
+
+
+async def test_a_broken_raffle_does_not_stop_the_others(new_raffle, service, state, monkeypatch):
+    broken, healthy = await new_raffle(people=1), await new_raffle(people=1)
+    original = service._draw_on_time
+
+    async def draw(raffle, now):
+        if raffle.id == broken:
+            raise RuntimeError
+        await original(raffle, now)
+
+    monkeypatch.setattr(service, "_draw_on_time", draw)
+    await service.check(datetime.now(UTC) + timedelta(hours=2))
+    assert (await state(healthy))[0].status == "drawn"
+
+
+async def test_a_draw_waits_when_discord_asks_to(new_raffle, service, discord, state, monkeypatch):
+    raffle_id = await new_raffle(people=3, winners=3)
+    waits, original = [], discord.get_member
+
+    async def busy(user_id, *, fresh=False):
+        if len(waits) < 2:
+            raise RateLimitedError(4)
+        return await original(user_id, fresh=fresh)
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(discord, "get_member", busy)
+    monkeypatch.setattr(raffle_service.asyncio, "sleep", sleep)
+    await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    assert waits == [4, 4]
+    assert len((await state(raffle_id))[1]) == 3
+
+
+async def test_the_audit_says_what_was_edited(new_raffle, sessions):
+    raffle_id = await new_raffle(prize="Taza")
+    async with sessions.begin() as session:
+        ends_at = (await raffles.find(session, raffle_id)).ends_at
+        data = RaffleData(prize="Camiseta", ends_at=ends_at, subs_only=True)
+        for _ in range(2):  # guardar sin cambios no apunta nada
+            await raffles.edit(session, raffle_id, data, actor_id=ACTOR)
+        query = select(AuditEntry).where(AuditEntry.action == "raffle.edit")
+        entry = (await session.scalars(query)).one()
+    assert entry.details["changes"] == {
+        "prize": {"before": "Taza", "after": "Camiseta"},
+        "subs_only": {"before": False, "after": True},
+    }
+
+
+async def test_choosing_a_channel_announces_pending_winners(new_raffle, service, sessions, state):
+    raffle_id = await new_raffle(people=1, claim_hours=24)
+    await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    draw_id = (await state(raffle_id))[1][0].id
+    async with sessions.begin() as session:
+        for task in await bot_tasks.pending(session):
+            await bot_tasks.finish(session, task.id)
+        await raffles.publish_unfinished(session)
+    async with sessions() as session:
+        tasks = await bot_tasks.pending(session)
+    assert [t.kind for t in tasks] == ["raffle.refresh", "raffle.winners"]
+    assert tasks[1].payload == {"raffle_id": raffle_id, "draw_ids": [draw_id]}

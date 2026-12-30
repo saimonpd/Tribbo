@@ -97,7 +97,7 @@ class RaffleCommands(
     @app_commands.describe(
         prize="Qué se sortea",
         duration="Cuánto dura: 30m, 2h, 3d o 1d 12h",
-        subs_only="Solo pueden participar subs",
+        subs_only="Solo para subs",
         winners="Cuántas personas ganan",
         claim_hours="Horas para reclamar el premio antes de que pase a otra persona",
         description="Detalles o condiciones del sorteo",
@@ -140,9 +140,9 @@ class RaffleCommands(
         channel = f"<#{settings.raffles_channel_id}>"
         await answer(interaction, f"Sorteo creado. Saldrá en {channel} en unos segundos.")
 
-    @app_commands.command(name="cerrar", description="Cierra un sorteo y saca ganador ya")
+    @app_commands.command(name="sacar", description="Cierra un sorteo y saca ganador ya")
     @app_commands.rename(raffle_id="sorteo")
-    @app_commands.describe(raffle_id="Sorteo que quieres cerrar")
+    @app_commands.describe(raffle_id="Sorteo del que quieres sacar ganador")
     async def close(self, interaction: discord.Interaction, raffle_id: str) -> None:
         raffle = await self._find(interaction, raffle_id)
         if raffle is None:
@@ -196,8 +196,10 @@ class RaffleCommands(
             interaction,
             f"¿Quitamos el premio {prize_name(raffle)} a {mention(draw.member_id)} y sacamos a "
             f"otra persona? No se puede deshacer.{claimed}",
-            "Sacar a otra persona",
-            lambda: self.bot.api.redraw(draw.id, interaction.user.id),
+            "Repetir ganador",
+            lambda: self.bot.api.redraw(
+                draw.id, interaction.user.id, even_if_claimed=draw.claimed_at is not None
+            ),
             "Hecho. El nuevo resultado saldrá en el canal en unos segundos.",
         )
 

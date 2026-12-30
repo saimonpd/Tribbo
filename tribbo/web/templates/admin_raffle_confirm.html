@@ -12,12 +12,13 @@
 <p>El sorteo se cierra sin ganador y no se puede volver a abrir. El mensaje de Discord se actualizará.</p>
 <p>Participantes: {{ entries }}.</p>
 {% else %}
-<p>El premio deja de ser de {{ winner }} y sale otra persona al azar entre quienes participan y todavía no han salido. Se anuncia en Discord y no se puede deshacer.</p>
+<p>El premio deja de ser de {{ winner }} y sale otra persona al azar entre quienes participan y todavía no han salido. Tú no puedes salir, aunque participes. Se anuncia en Discord y no se puede deshacer.</p>
 {% if draw.claimed_at %}<p class="warning">Ojo: el premio ya está reclamado.</p>{% endif %}
 <p>Si no queda nadie que pueda ganar, no cambia nada.</p>
 {% endif %}
 <form class="actions" method="post" action="/admin/sorteos/{{ raffle.id }}/{{ action }}{% if draw %}/{{ draw.id }}{% endif %}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if draw and draw.claimed_at %}<input type="hidden" name="claimed" value="1">{% endif %}
   <button class="button" type="submit">{{ heading }}</button>
   <a href="/admin/sorteos/{{ raffle.id }}">Volver al sorteo</a>
 </form>
