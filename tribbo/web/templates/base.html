@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tribbo{% endblock %}</title>
+  <meta name="theme-color" content="#40ACBF">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg').path }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', path='gabarito.woff2').path }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
+</head>
+{% macro link(path, text) -%}
+<li><a href="{{ path }}"{% if request.url.path == path %} aria-current="page"{% endif %}>{{ text }}</a></li>
+{%- endmacro %}
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top">
+    {% block brand %}<a class="brand" href="/" aria-label="Tribbo, ir al inicio">{% include "_wordmark.html" %}</a>{% endblock %}
+    <nav class="menu" aria-label="Principal">
+      <ul>
+        {{ link("/", "Inicio") }}
+        {{ link("/sorteos", "Sorteos") }}
+        {{ link("/directos", "Directos") }}
+        {% if can_manage %}{{ link("/admin", "Panel") }}{% endif %}
+      </ul>
+    </nav>
+    {% if logged_in %}
+    <form method="post" action="/auth/logout">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="quiet" type="submit">Salir</button>
+    </form>
+    {% elif request.url.path != "/" %}
+    <a class="quiet" href="/auth/discord/login">Entrar con Discord</a>
+    {% endif %}
+  </header>
+  <main id="contenido" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="foot">
+    <svg class="peek" viewBox="0 0 304 112" aria-hidden="true" focusable="false">
+      <path fill="#061113" d="M0 112V84a82 82 0 0 1 152-43 82 82 0 0 1 152 43v28Z"/>
+      <circle class="eye" cx="82" cy="78" r="40"/><circle class="eye" cx="222" cy="78" r="40"/>
+      <circle class="pupil" cx="82" cy="78" r="18"/><circle class="pupil" cx="222" cy="78" r="18"/>
+    </svg>
+    <p class="made-for">Hecho para la comunidad de {{ channel }}</p>
+    <nav aria-label="Pie de página">
+      <ul>
+        {{ link("/sorteos", "Sorteos") }}
+        {{ link("/directos", "Directos") }}
+        {{ link("/privacidad", "Privacidad") }}
+        <li><a href="https://www.twitch.tv/{{ channel }}">{{ channel }} en Twitch</a></li>
+      </ul>
+    </nav>
+    <p class="small">Tribbo es un proyecto de la comunidad. No es una web oficial de Discord ni de Twitch.</p>
+  </footer>
+</body>
+</html>

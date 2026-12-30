@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ error.title }} | Tribbo{% endblock %}
+{% block content %}
+<h1>{{ error.title }}</h1>
+<p>{{ error.text }}</p>
+{% if error.can_login %}
+<a class="button" href="/auth/discord/login">Entrar con Discord</a>
+{% else %}
+<a class="button" href="/">Volver al inicio</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,221 @@
+/* Gabarito 5.3.1, de @fontsource-variable/gabarito. Licencia OFL en gabarito-LICENSE.txt. */
+@font-face {
+  font-family: Gabarito;
+  src: url("gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --color-50: #ECF7F9;
+  --color-100: #C9E8ED;
+  --color-200: #A7D9E2;
+  --color-300: #85CAD6;
+  --color-400: #62BBCB;
+  --color-500: #40ACBF;
+  --color-600: #308391;
+  --color-700: #296E7A;
+  --color-800: #1D4F58;
+  --color-900: #123036;
+  --color-950: #061113;
+
+  --margin: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-50);
+  color: var(--color-950);
+  font: 400 1.1875rem/1.5 Gabarito, system-ui, sans-serif;
+}
+
+h1 {
+  margin: 0;
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 1.6rem + 4vw, 4.75rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h2, h3 { margin: 0; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+h2 { font-size: 1.75rem; }
+
+p { margin: 0; max-width: 46ch; overflow-wrap: anywhere; }
+
+a { color: inherit; text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 3px solid var(--color-950); outline-offset: 3px; border-radius: 6px; }
+main:focus { outline: none; }
+
+/* Cabecera */
+
+.top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  min-height: 5rem;
+  padding: 1rem var(--margin);
+  background: var(--color-500);
+}
+
+.brand { display: block; flex-shrink: 0; width: 7.5rem; }
+
+nav ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+
+.menu { margin-right: auto; }
+.menu ul { gap: 0.25rem; }
+.menu a {
+  display: block;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.menu a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+.menu a[aria-current] { background: var(--color-950); color: var(--color-50); }
+
+.quiet {
+  padding: 0.5rem 1rem;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.quiet:hover { background: var(--color-950); border-color: var(--color-950); color: var(--color-50); }
+
+/* Contenido */
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  /* Abajo, sitio para los ojos que asoman del pie. */
+  padding: clamp(2.5rem, 8vh, 6rem) var(--margin) 11rem;
+}
+main h2 { margin-top: 1rem; }
+
+.button {
+  display: inline-block;
+  padding: 0.9rem 1.6rem;
+  border-radius: 14px;
+  background: var(--color-950);
+  color: var(--color-50);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover { background: var(--color-800); }
+
+.skip {
+  position: absolute;
+  left: var(--margin);
+  top: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--color-950);
+  color: var(--color-50);
+}
+.skip:not(:focus) { clip-path: inset(50%); }
+
+/* El nombre */
+
+.wordmark { display: block; width: 100%; height: auto; overflow: visible; }
+.eye { fill: var(--color-50); }
+.pupil { transition: transform 0.25s ease-out; }
+
+/* Portada: el nombre a todo lo ancho y, debajo, la paleta en franjas */
+
+.home main { gap: 0; padding: 0; align-items: stretch; }
+.home .menu { margin-left: -0.9rem; }
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5rem;
+  /* Algo menos que la pantalla, para que asome lo que hay debajo. */
+  min-height: min(90svh - 5rem, 56rem);
+  padding: 1.5rem var(--margin) 3rem;
+  background: var(--color-500);
+}
+.hero h1 { max-width: 26ch; font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.5rem); }
+/* Cabe entero también en pantallas bajas. */
+.hero .wordmark { max-height: max(8rem, 36svh); }
+
+.intro { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
+.intro p { max-width: 60ch; font-size: 1.375rem; line-height: 1.4; }
+.intro .note { font-size: 1.0625rem; }
+
+.coming { flex: 1; display: flex; flex-direction: column; }
+.coming > h2 { margin: 0; padding: 3.5rem var(--margin) 1.5rem; background: var(--color-300); }
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 0.75rem 3rem;
+  padding: 2.5rem var(--margin);
+}
+.band h3 { font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); letter-spacing: -0.02em; }
+.band p { font-size: 1.375rem; line-height: 1.4; }
+.band:nth-of-type(1) { background: var(--color-300); }
+.band:nth-of-type(2) { background: var(--color-200); }
+.band:nth-of-type(3) { flex: 1; align-content: start; padding-bottom: 11rem; background: var(--color-100); }
+
+@media (max-width: 45rem) {
+  .band { grid-template-columns: 1fr; }
+  /* El menú de admin cabe en una línea desde 320 px. */
+  .menu, .home .menu { margin-left: -0.45rem; }
+  .menu ul { gap: 0; }
+  .menu a { padding-inline: 0.45rem; font-size: 1.0625rem; }
+}
+
+/* Pie: los ojos de las bes asoman por encima */
+
+.foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 3rem var(--margin);
+  background: var(--color-950);
+  color: var(--color-50);
+}
+.foot :focus-visible { outline-color: var(--color-50); }
+.foot ul { gap: 0.5rem 2rem; }
+.foot nav a { display: inline-block; padding-block: 0.25rem; }
+.foot a[aria-current] { font-weight: 800; text-decoration-thickness: 3px; }
+.made-for { max-width: none; font-size: 1.75rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.small { max-width: 70ch; color: var(--color-200); font-size: 1rem; }
+
+.peek { position: absolute; right: var(--margin); bottom: calc(100% - 1px); width: clamp(11rem, 20vw, 17rem); }
+.peek .pupil { fill: var(--color-950); transform: translate(-12px, -10px); }
+/* Miran hacia los enlaces cuando los recorres. */
+.foot:has(a:hover, a:focus-visible) .pupil { transform: translate(-13px, 12px); }
+
+/* Los ojos miran al botón cuando vas a pulsarlo. */
+.hero:has(.button:hover, .button:focus-visible) .pupil { transform: translate(-13px, -14px); }
+
+@media (forced-colors: active) {
+  .eye { fill: Canvas; }
+  .peek { display: none; }
+  .menu a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pupil { transition: none; }
+}
