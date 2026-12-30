@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+### Fase 5: directos
+- Aviso en Discord al empezar un directo, con mención solo a quien activó los avisos.
+- Si se corta y vuelve en menos de 30 minutos, no se avisa otra vez.
+- El directo se ve en la portada y en su página. El reproductor de Twitch solo se carga si se pide.
+
 ### Fase 4: sorteos
 - `/sorteo crear`, `sacar`, `repetir` y `cancelar` en Discord, para admins y moderadores.
 - Participar y reclamar el premio con un botón. Los sorteos pueden ser solo para subs.
