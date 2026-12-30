@@ -42,6 +42,8 @@ class Raffles(commands.Cog):
         self._refreshing = asyncio.Lock()
         # Mensajes publicados que la API aún no sabe: (canal, mensaje) de cada sorteo.
         self._unsaved: dict[int, tuple[int, int]] = {}
+        # Resultados ya anunciados que la API aún no sabe.
+        self._announced: set[tuple[int, ...]] = set()
         # Sorteos con el contador pendiente de actualizar.
         self._counting: set[int] = set()
 
@@ -107,6 +109,8 @@ class Raffles(commands.Cog):
                 return  # nadie llegó a verlo
 
             if message is None or not await self._edit(raffle, *message):
+                if message is not None and raffle.status not in {"open", "closed"}:
+                    return  # lo han borrado a propósito y ya no se puede participar
                 message = await self._publish(raffle)
                 if message is None:
                     return
@@ -143,15 +147,25 @@ class Raffles(commands.Cog):
     # Resultado
 
     async def _on_winners(self, payload: dict[str, Any]) -> None:
-        raffle = await self.bot.api.get_raffle(payload["raffle_id"])
-        announcement = announce(raffle, payload["draw_ids"])
+        draw_ids = payload["draw_ids"]
+        if tuple(draw_ids) not in self._announced:
+            raffle = await self.bot.api.get_raffle(payload["raffle_id"])
+            if not await self._announce(raffle, draw_ids):
+                return
+            self._announced.add(tuple(draw_ids))
+        if draw_ids:
+            await self.bot.api.confirm_announcement(payload["raffle_id"], draw_ids)
+        self._announced.discard(tuple(draw_ids))
+
+    async def _announce(self, raffle: Raffle, draw_ids: list[int]) -> bool:
+        announcement = announce(raffle, draw_ids, datetime.now(UTC))
         if announcement is None:
-            return
+            return False
         text, mentioned = announcement
         channel = await self._channel()
         if channel is None:
             logger.error("Sorteo %s sin anunciar: falta el canal en los ajustes", raffle.id)
-            return
+            return False
         can_claim = raffle.claim_hours and mentioned
         await channel.send(
             text,
@@ -163,6 +177,7 @@ class Raffles(commands.Cog):
                 users=[discord.Object(member_id) for member_id in mentioned],
             ),
         )
+        return True
 
     async def _channel(self) -> discord.PartialMessageable | None:
         # Sin mirar la caché del bot: si el canal no existe o falta permiso, lo dirá Discord.

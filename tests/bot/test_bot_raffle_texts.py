@@ -55,7 +55,7 @@ def test_open_raffle():
         "Acaba": f"<t:{STAMP}:R>",
         "Participantes": "3",
         "Ganadores": "2",
-        "Quién puede participar": "Solo subs",
+        "Quién puede participar": "Solo para subs",
         "Plazo para reclamar": "24 horas",
     }
     assert "Quién puede participar" not in dict(card().fields)
@@ -113,25 +113,32 @@ def test_the_longest_raffle_fits_in_an_embed():
         assert all(len(field.value) <= 1024 for field in embed.fields)
         assert len(embed) <= 6000
         assert embed.color == discord.Color(0x40ACBF)
-    text, _ = texts.announce(make(status="drawn", draws=draws, **long), list(range(10)))
+    text, _ = texts.announce(make(status="drawn", draws=draws, **long), list(range(10)), NOW)
     assert len(text) <= 2000
     assert len(texts.choice_name(make(**long))) == 100
 
 
 def test_announce_winners():
     one = make(status="drawn", draws=[draw(1, 100)])
-    assert texts.announce(one, [1]) == ("🎉 ¡Enhorabuena, <@100>! Te llevas **Taza**.", [100])
-    several = make(draws=[draw(n, 100 + n, claim_until=LATER) for n in range(3)])
-    text, mentioned = texts.announce(several, [0, 1, 2])
+    text = "🎉 ¡Enhorabuena, <@100>! Te llevas **Taza**."
+    assert texts.announce(one, [1], NOW) == (text, [100])
+    several = make(claim_hours=24, draws=[draw(n, 100 + n, claim_until=LATER) for n in range(3)])
+    text, mentioned = texts.announce(several, [0, 1, 2], NOW)
     assert "<@100>, <@101> y <@102>! Os lleváis" in text
     assert f"<t:{STAMP}:f>" in text
     assert mentioned == [100, 101, 102]
 
 
+def test_the_deadline_is_counted_from_the_announcement():
+    raffle = make(status="drawn", claim_hours=2, draws=[draw(1, 100)])
+    text, _ = texts.announce(raffle, [1], NOW)
+    assert f"<t:{int(NOW.timestamp()) + 2 * 60 * 60}:f>" in text
+
+
 def test_announce_only_who_still_has_the_prize():
     changed = make(draws=[draw(1, 100, replaced_at=NOW), draw(2, 101)])
-    assert texts.announce(changed, [1]) is None
-    text, mentioned = texts.announce(changed, [2])
+    assert texts.announce(changed, [1], NOW) is None
+    text, mentioned = texts.announce(changed, [2], NOW)
     assert (text.startswith("Hay cambio de ganador."), mentioned) == (True, [101])
 
 
@@ -140,11 +147,13 @@ def test_announce_only_who_still_has_the_prize():
     [
         ({}, "no ha participado nadie"),
         ({"entries": 4}, "requisitos"),
-        ({"entries": 1, "draws": [draw(1, 100, replaced_at=NOW)]}, "no queda nadie más"),
+        ({"entries": 1, "draws": [draw(1, 100, replaced_at=NOW)]}, "se queda sin ganador"),
+        # El otro ganador conserva su premio.
+        ({"entries": 2, "draws": [draw(1, 100, replaced_at=NOW), draw(2, 101)]}, "sin dueño"),
     ],
 )
 def test_announce_without_winner(fields, reason):
-    text, mentioned = texts.announce(make(**fields), [])
+    text, mentioned = texts.announce(make(**fields), [], NOW)
     assert (reason in text, mentioned) == (True, [])
 
 

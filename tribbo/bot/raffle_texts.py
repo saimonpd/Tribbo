@@ -90,19 +90,23 @@ def describe(raffle: Raffle, now: datetime) -> Card:
         _winners_field(str(raffle.winners)),
     ]
     if raffle.subs_only:
-        fields.append(("Quién puede participar", "Solo subs"))
+        fields.append(("Quién puede participar", "Solo para subs"))
     if raffle.claim_hours:
         fields.append(("Plazo para reclamar", _hours(raffle.claim_hours)))
     return Card("🎁 Sorteo abierto", text, tuple(fields), can_join=True)
 
 
-def announce(raffle: Raffle, draw_ids: Sequence[int]) -> tuple[str, list[int]] | None:
+def announce(
+    raffle: Raffle, draw_ids: Sequence[int], now: datetime
+) -> tuple[str, list[int]] | None:
     """Mensaje con el resultado de una tirada y a quién menciona.
 
     Devuelve `None` si el premio ya ha pasado a otra persona: habrá otro mensaje para ella.
     """
     prize = prize_name(raffle)
     if not draw_ids:
+        if raffle.current_draws:  # los demás ganadores conservan el suyo
+            return f"Un premio de {prize} se queda sin dueño: no queda nadie que pueda ganarlo.", []
         if raffle.draws:
             return f"{prize} se queda sin ganador: no queda nadie más que pueda llevárselo.", []
         if raffle.entries:
@@ -119,8 +123,9 @@ def announce(raffle: Raffle, draw_ids: Sequence[int]) -> tuple[str, list[int]] |
     names = join_names([mention(draw.member_id) for draw in winners])
     text = "Hay cambio de ganador. " if is_redraw else ""
     text += f"🎉 ¡Enhorabuena, {names}! {'Os lleváis' if several else 'Te llevas'} {prize}."
-    until = winners[0].claim_until
-    if until:
+    if raffle.claim_hours:
+        # El plazo empieza ahora, al anunciarlo: la API lo apunta en cuanto sale el mensaje.
+        until = winners[0].claim_until or now + timedelta(hours=raffle.claim_hours)
         press = "Pulsad" if several else "Pulsa"
         text += (
             f"\n{press} «Reclamar premio» antes del <t:{int(until.timestamp())}:f> "

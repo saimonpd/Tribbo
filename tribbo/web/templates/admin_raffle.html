@@ -39,6 +39,8 @@
     <p class="state">Sin reclamar: el plazo acabó el {{ piece.when(draw.claim_until) }}</p>
     {% elif draw.claim_until %}
     <p class="state">Sin reclamar. Tiene hasta el {{ piece.when(draw.claim_until) }}</p>
+    {% elif raffle.claim_hours %}
+    <p class="state">Sin reclamar. Su plazo empieza cuando el bot lo anuncie en Discord</p>
     {% else %}
     <p class="state">Sin reclamar</p>
     {% endif %}

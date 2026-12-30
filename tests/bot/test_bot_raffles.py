@@ -127,6 +127,24 @@ async def test_who_lost_the_prize_is_not_congratulated(server, api, clock):
     assert (server.sent, api.finished) == ([], [1])
 
 
+async def test_the_deadline_starts_after_announcing_and_it_is_not_repeated(server, api, clock):
+    """Si la API cae justo tras publicar, se confirma después sin volver a felicitar."""
+    api.refuse("/raffles/7/announced", 500)
+    await winners(api, clock, [1], draws=[draw(1, 100)], claim_hours=2)
+    assert (len(server.sent), api.finished) == (1, [])
+    api.errors.clear()
+    await clock.advance(60)
+    assert (len(server.sent), api.finished) == (1, [1])
+    assert api.raffle_calls == [("/raffles/7/announced", {"draw_ids": [1]})]
+
+
+@pytest.mark.parametrize("status", ["drawn", "cancelled"])
+async def test_a_finished_message_deleted_on_purpose_stays_deleted(server, api, clock, status):
+    server.edit_error = MESSAGE_GONE
+    await refresh(api, clock, status=status, **PUBLISHED)
+    assert (server.sent, api.finished) == ([], [1])
+
+
 # Botones
 
 

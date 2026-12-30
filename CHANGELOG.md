@@ -3,7 +3,7 @@
 ## Sin publicar
 
 ### Fase 4: sorteos
-- `/sorteo crear`, `cerrar`, `repetir` y `cancelar` en Discord, para admins y moderadores.
+- `/sorteo crear`, `sacar`, `repetir` y `cancelar` en Discord, para admins y moderadores.
 - Participar y reclamar el premio con un botón. Los sorteos pueden ser solo para subs.
 - El ganador sale solo al acabar el plazo, y el premio pasa a otra persona si no se reclama a tiempo.
 - Gestión completa desde el panel y página pública de sorteos.
