@@ -122,10 +122,10 @@ async def test_sentences_name_who_what_and_to_whom(web, sessions):
     await log_in(web)
     page = (await web.get(PATH)).text
     assert sentences(page) == [
-        "Ana aisló a ID 555 (ya no está en el servidor): no podía escribir ni hablar.",
-        "Ana cambió los roles de Ana.",
-        "Al acabar el plazo, Tribbo hizo el sorteo de «Taza». Ha salido Ana.",
-        "Ana cambió los ajustes.",
+        "Ana (ID 77) aisló a alguien que ya no está (ID 555): no podía escribir ni hablar.",
+        "Ana (ID 77) cambió los roles de Ana (ID 77).",
+        "Al acabar el plazo, Tribbo hizo el sorteo de «Taza». Ha salido Ana (ID 77).",
+        "Ana (ID 77) cambió los ajustes.",
     ]
     for text in (
         "Duración: 10 minutos.",
@@ -287,3 +287,22 @@ async def test_discord_down_shows_ids(web, fake, sessions):
 )
 def test_duration(seconds, text):
     assert duration(seconds) == text
+
+
+def test_two_people_with_the_same_nickname_are_told_apart():
+    names = Names(people={1: "Jefa", 2: "Jefa"})
+    assert names.person(1) != names.person(2)
+
+
+@pytest.mark.parametrize(
+    ("winners", "text"),
+    [(["1"], "Ha salido ID 1."), (["1", "2"], "Han salido ID 1 y ID 2."), ([], "No había nadie")],
+)
+def test_draw_sentence_agrees_with_the_number_of_winners(winners, text):
+    details = {"prize": "Taza", "winners": winners}
+    entry = AuditEntry(action="raffle.draw", source="web", actor_id=3, details=details)
+    assert text in audit_text.sentence(entry, Names())
+    redraw = AuditEntry(
+        action="raffle.redraw", source="web", actor_id=3, details=details | {"replaced": "9"}
+    )
+    assert "de el sorteo" not in audit_text.sentence(redraw, Names())

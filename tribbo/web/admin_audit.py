@@ -22,10 +22,10 @@ router = APIRouter(prefix=AUDIT_PATH)
 
 PAGE_SIZE = 50
 # Cada nombre es una consulta a Discord, que limita cuántas se pueden hacer seguidas.
-MAX_LOOKUPS = 20
-MAX_FAILURES = 2
+MAX_LOOKUPS = 10
+GONE = "alguien que ya no está"
 SOURCES = {"discord": "Discord", "web": "La web"}
-WHERE = {"discord": "En Discord", "web": "Desde la web"}
+WHERE = {"discord": "En Discord", "web": "En la web"}
 
 
 @dataclass(frozen=True)
@@ -70,7 +70,7 @@ def parse(written: Written) -> tuple[audit.Filters, dict[str, str], dict[str, st
             person_id = int(person)
             applied["persona"] = person
         else:
-            errors["persona"] = "Aquí va el ID de Discord, que son solo números. El nombre no vale."
+            errors["persona"] = "Escribe el ID de Discord: son solo números, no el nombre."
 
     days: dict[str, date] = {}
     for name in ("desde", "hasta"):
@@ -126,16 +126,11 @@ def people_in(entries: list[AuditEntry]) -> list[int]:
 async def find_names(discord: DiscordClient, entries: list[AuditEntry]) -> Names:
     """Lo que se pueda averiguar. Si Discord falla, la página sale igual, con los ID."""
     people: dict[int, str] = {}
-    failures = 0
     for id_ in people_in(entries)[:MAX_LOOKUPS]:
         try:
-            member = await discord.get_member(id_)
+            people[id_] = await discord.get_name(id_) or GONE
         except DiscordError:
-            failures += 1
-            if failures == MAX_FAILURES:  # insistir solo haría esperar más
-                break
-            continue
-        people[id_] = member.name if member else f"ID {id_} (ya no está en el servidor)"
+            break  # insistir haría esperar más y podría frenar también el login
 
     channels: dict[str, str] = {}
     roles: dict[str, str] = {}

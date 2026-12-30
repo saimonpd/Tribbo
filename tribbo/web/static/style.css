@@ -238,7 +238,8 @@ main .strip h2 { margin: 0; font-size: 1.375rem; }
 .plot .dot { stroke: var(--color-950); stroke-width: 9; stroke-linecap: round; }
 .dates { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; max-width: none; }
 
-.share { width: 100%; max-width: 40rem; height: 1.5rem; }
+/* El borde deja ver dónde estaría el 100 %. */
+.share { width: 100%; max-width: 40rem; height: 1.5rem; border: 2px solid var(--color-700); }
 .share .rest { fill: var(--color-50); }
 .share .part { fill: var(--color-950); }
 

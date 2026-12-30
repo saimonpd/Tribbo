@@ -104,3 +104,13 @@ async def test_the_real_api_accepts_the_count(settings, sessions):
     async with sessions() as session:
         saved = (await session.scalars(select(DailyStats))).one()
     assert (saved.members, saved.alerts) == (12, 3)
+
+
+async def test_after_a_failure_it_tries_again_soon(api, sent, start_bot, clock):
+    api.down = True
+    server = await start_bot()
+    server.join(100)
+    await clock.advance(1)
+    api.down = False
+    await clock.advance(stats.RETRY_SECONDS)
+    assert len(sent) == 1
