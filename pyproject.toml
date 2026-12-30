@@ -14,5 +14,8 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-m 'not supabase' --strict-markers"
+markers = ["supabase: usa la base de datos de desarrollo real; se lanza aparte"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
