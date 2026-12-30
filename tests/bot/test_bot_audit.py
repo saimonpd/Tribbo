@@ -215,7 +215,8 @@ async def test_nothing_is_lost_while_the_api_is_down(server, api, clock, make_en
         server.moderate(entry)
     await clock.advance(1000)
     assert saved_ids(api) == ids(before)
-    others = {tasks.POLL_SECONDS, stats.EVERY_SECONDS}  # las esperas de otras funciones del bot
+    # Las esperas de otras funciones del bot.
+    others = {tasks.POLL_SECONDS, stats.EVERY_SECONDS, stats.RETRY_SECONDS}
     waits = [wait for wait in clock.waits if wait not in others]
     assert waits[:7] == [2, 10, 30, 120, 300, 300, 300]
 

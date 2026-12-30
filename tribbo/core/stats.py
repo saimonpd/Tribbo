@@ -77,7 +77,7 @@ async def summary(session: AsyncSession, now: datetime, days: int = 30) -> Summa
         raffles=raffles,
         raffle_people=people,
         # La continuación de un directo cortado no cuenta como otro.
-        streams=sum(1 for s in streams if s.announced_at is not None),
+        streams=sum(1 for s in streams if not s.is_resumed),
         stream_hours=round(seconds / 3600, 1),
     )
 

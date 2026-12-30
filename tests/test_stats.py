@@ -62,7 +62,7 @@ async def test_raffles_and_streams(session):
             Raffle(id=id_, prize="x", status=status, ends_at=NOW, created_at=NOW, created_by=1)
         )
         session.add_all(RaffleEntry(raffle_id=id_, member_id=m) for m in (1, id_ + 1))
-    for id_, announced in (("a", NOW), ("b", None)):
+    for id_, is_resumed in (("a", False), ("b", True)):
         start = ago(hours=3)
         session.add(
             Stream(
@@ -71,7 +71,7 @@ async def test_raffles_and_streams(session):
                 game="",
                 started_at=start,
                 last_seen_at=start + timedelta(minutes=90),
-                announced_at=announced,
+                is_resumed=is_resumed,
             )
         )
     result = await stats.summary(session, NOW)

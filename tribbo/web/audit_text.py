@@ -23,7 +23,9 @@ class Names:
     def person(self, id_: int | str | None) -> str:
         if id_ is None:
             return "alguien"
-        return self.people.get(int(id_)) or f"ID {id_}"
+        # Siempre con el ID: el apodo lo cambia cualquiera, también para hacerse pasar por otro.
+        name = self.people.get(int(id_))
+        return f"{name} (ID {id_})" if name else f"ID {id_}"
 
 
 # Acciones en las que el destinatario es una persona, y no un canal o un rol.
@@ -153,7 +155,10 @@ def _messages(c: Context) -> str:
 
 def _draw(c: Context) -> str:
     who = c.actor if c.entry.actor_id else "Al acabar el plazo, Tribbo"
-    result = f"Ha salido {c.winners}." if c.winners else "No había nadie que pudiera ganar."
+    several = len(c.details.get("winners") or []) > 1
+    result = f"{'Han' if several else 'Ha'} salido {c.winners}."
+    if not c.winners:
+        result = "No había nadie que pudiera ganar."
     return f"{who} hizo {c.raffle}. {result}"
 
 
@@ -161,7 +166,7 @@ def _redraw(c: Context) -> str:
     who = c.actor if c.entry.actor_id else "Tribbo"
     before = c.names.person(c.details.get("replaced"))
     after = f"ahora es de {c.winners}" if c.winners else "no quedaba nadie más"
-    return f"{who} repitió el ganador de {c.raffle}: el premio era de {before} y {after}."
+    return f"{who} repitió {c.raffle}: el premio era de {before} y {after}."
 
 
 def _close(c: Context) -> str:
