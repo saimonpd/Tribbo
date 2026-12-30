@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+### Fase 4: sorteos
+- `/sorteo crear`, `sacar`, `repetir` y `cancelar` en Discord, para admins y moderadores.
+- Participar y reclamar el premio con un botón. Los sorteos pueden ser solo para subs.
+- El ganador sale solo al acabar el plazo, y el premio pasa a otra persona si no se reclama a tiempo.
+- Gestión completa desde el panel y página pública de sorteos.
+
+### Fase 3: el bot
+- Bienvenida con mensaje y rol. Si entra mucha gente de golpe, un solo saludo para todos.
+- Botón para activar o desactivar los avisos de directos.
+- Registro de las acciones de moderación, sin el contenido de los mensajes.
+- Ajustes en el panel: canales, rol y mensaje de bienvenida.
+
 ### Fase 2: base de datos, API y login
 - Conexión cifrada con Supabase y migraciones que se pueden deshacer.
 - Registro de auditoría, con borrado a los 90 días.
