@@ -1,0 +1,128 @@
+"""Llamadas a Discord que hace la API: login y consulta de miembros."""
+
+import time
+from typing import Any
+from urllib.parse import urlencode
+
+import httpx
+
+from tribbo.core.config import Settings
+from tribbo.core.members import Member
+
+API = "https://discord.com/api/v10"
+UNKNOWN_MEMBER = 10007
+# Quitar un rol en Discord tarda como mucho esto en notarse en la web.
+CACHE_SECONDS = 30
+# Espera tras un aviso de límite si Discord no dice cuánto.
+DEFAULT_WAIT_SECONDS = 5
+
+
+class DiscordError(Exception):
+    """Discord no responde o rechaza la petición. Nunca incluye claves ni datos."""
+
+
+class DiscordClient:
+    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+        self._settings = settings
+        self._http = http
+        # Caducidad y miembro, o None si no está en el servidor.
+        self._members: dict[int, tuple[float, Member | None]] = {}
+        self._blocked_until = 0.0
+
+    def authorize_url(self, state: str) -> str:
+        query = {
+            "client_id": self._settings.discord_client_id,
+            "redirect_uri": self._settings.discord_redirect_uri,
+            "response_type": "code",
+            "scope": "identify",
+            "state": state,
+            "prompt": "none",  # no vuelve a pedir permiso a quien ya lo dio
+        }
+        return f"https://discord.com/oauth2/authorize?{urlencode(query)}"
+
+    async def identify(self, code: str) -> int | None:
+        """Cambia el código del login por el ID de la persona. `None` si el código no vale.
+
+        El token de Discord se usa una vez y no se guarda.
+        """
+        response = await self._request(
+            "POST",
+            "/oauth2/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": self._settings.discord_redirect_uri,
+            },
+            auth=(
+                str(self._settings.discord_client_id),
+                self._settings.discord_client_secret.get_secret_value(),
+            ),
+        )
+        if response.status_code == httpx.codes.BAD_REQUEST:
+            return None
+        token = self._json(response)["access_token"]
+        response = await self._request(
+            "GET", "/users/@me", headers={"Authorization": f"Bearer {token}"}
+        )
+        return int(self._json(response)["id"])
+
+    async def get_member(self, user_id: int, *, fresh: bool = False) -> Member | None:
+        """Devuelve el miembro con sus roles, o `None` si no está en el servidor."""
+        now = time.monotonic()
+        cached = self._members.get(user_id)
+        if cached and cached[0] > now and not fresh:
+            return cached[1]
+
+        bot_token = self._settings.discord_bot_token.get_secret_value()
+        response = await self._request(
+            "GET",
+            f"/guilds/{self._settings.discord_guild_id}/members/{user_id}",
+            headers={"Authorization": f"Bot {bot_token}"},
+        )
+        self._members = {k: v for k, v in self._members.items() if v[0] > now and k != user_id}
+        if response.status_code == httpx.codes.NOT_FOUND and self._error_code(response) == (
+            UNKNOWN_MEMBER
+        ):
+            self._members[user_id] = (now + CACHE_SECONDS, None)
+            return None
+        data = self._json(response)
+        user = data["user"]
+        member = Member(
+            id=int(user["id"]),
+            name=data.get("nick") or user.get("global_name") or user["username"],
+            role_ids=frozenset(int(role) for role in data["roles"]),
+        )
+        self._members[user_id] = (now + CACHE_SECONDS, member)
+        return member
+
+    async def _request(self, method: str, path: str, **options: Any) -> httpx.Response:
+        # Insistir tras un aviso de límite puede acabar con la IP bloqueada, también para el bot.
+        if time.monotonic() < self._blocked_until:
+            raise DiscordError("en espera por límite de peticiones")
+        try:
+            response = await self._http.request(method, f"{API}{path}", **options)
+        except httpx.HTTPError as error:
+            raise DiscordError(f"sin respuesta ({type(error).__name__})") from None
+        if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+            self._blocked_until = time.monotonic() + self._retry_after(response)
+        return response
+
+    @staticmethod
+    def _retry_after(response: httpx.Response) -> float:
+        try:
+            return float(response.headers["Retry-After"])
+        except (KeyError, ValueError):
+            return DEFAULT_WAIT_SECONDS
+
+    @staticmethod
+    def _json(response: httpx.Response) -> dict[str, Any]:
+        if not response.is_success:
+            raise DiscordError(f"respuesta {response.status_code}")
+        return response.json()
+
+    @staticmethod
+    def _error_code(response: httpx.Response) -> int | None:
+        try:
+            return response.json().get("code")
+        except ValueError:
+            return None

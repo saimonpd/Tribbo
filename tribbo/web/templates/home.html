@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body_class %}home{% endblock %}
+{% block brand %}{% endblock %}
+{% block content %}
+<div class="intro">
+  {% if member %}
+  <h1>Hola, {{ member.name }}</h1>
+  <p>Ya estás dentro. Los sorteos y los directos llegarán aquí muy pronto.</p>
+  {% if can_manage %}<a class="button" href="/admin">Ir al panel</a>{% endif %}
+  {% else %}
+  <h1>Aquí se junta la tribu</h1>
+  <p>Los sorteos, los directos y los avisos del servidor, en un mismo sitio.</p>
+  <a class="button" href="/auth/discord/login">Entrar con Discord</a>
+  <p class="note">Solo vemos tu nombre y tus roles en el servidor. Ni tu correo ni tus mensajes.</p>
+  {% endif %}
+</div>
+{% include "_wordmark.html" %}
+{% endblock %}

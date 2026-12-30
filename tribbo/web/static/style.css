@@ -1,0 +1,148 @@
+/* Gabarito 5.3.1, de @fontsource-variable/gabarito. Licencia OFL en gabarito-LICENSE.txt. */
+@font-face {
+  font-family: Gabarito;
+  src: url("gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --color-50: #ECF7F9;
+  --color-100: #C9E8ED;
+  --color-200: #A7D9E2;
+  --color-300: #85CAD6;
+  --color-400: #62BBCB;
+  --color-500: #40ACBF;
+  --color-600: #308391;
+  --color-700: #296E7A;
+  --color-800: #1D4F58;
+  --color-900: #123036;
+  --color-950: #061113;
+
+  --margin: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-50);
+  color: var(--color-950);
+  font: 400 1.1875rem/1.5 Gabarito, system-ui, sans-serif;
+}
+
+h1 {
+  margin: 0;
+  max-width: 14ch;
+  font-size: clamp(2.5rem, 1.6rem + 4vw, 4.75rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+p { margin: 0; max-width: 46ch; }
+
+a { color: inherit; text-underline-offset: 0.2em; }
+
+:focus-visible { outline: 3px solid var(--color-950); outline-offset: 3px; border-radius: 6px; }
+main:focus { outline: none; }
+
+/* Cabecera */
+
+.top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  min-height: 5rem;
+  padding: 1rem var(--margin);
+  background: var(--color-500);
+}
+
+.brand { display: block; flex-shrink: 0; width: 7.5rem; }
+
+nav { display: flex; align-items: center; gap: 1.5rem; margin-left: auto; }
+nav a { padding-block: 0.5rem; font-weight: 600; }
+nav a[aria-current] { text-decoration-thickness: 3px; }
+
+.quiet {
+  padding: 0.5rem 1rem;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quiet:hover { background: var(--color-950); border-color: var(--color-950); color: var(--color-50); }
+
+/* Contenido */
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding: clamp(2.5rem, 8vh, 6rem) var(--margin);
+}
+
+.button {
+  display: inline-block;
+  padding: 0.9rem 1.6rem;
+  border-radius: 14px;
+  background: var(--color-950);
+  color: var(--color-50);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover { background: var(--color-800); }
+
+.skip {
+  position: absolute;
+  left: var(--margin);
+  top: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--color-950);
+  color: var(--color-50);
+}
+.skip:not(:focus) { clip-path: inset(50%); }
+
+/* El nombre */
+
+.wordmark { display: block; width: 100%; height: auto; overflow: visible; }
+.eye { fill: var(--color-50); }
+.pupil { transition: transform 0.25s ease-out; }
+
+/* Portada: un solo color y el nombre a todo lo ancho */
+
+.home { background: var(--color-500); }
+.home .top:not(:has(nav)) { display: none; }
+.home main { justify-content: space-between; gap: 2.5rem; padding-bottom: var(--margin); }
+.home .top + main { padding-top: 1rem; }
+.home .top:not(:has(nav)) + main { padding-top: var(--margin); }
+.home h1 { max-width: 22ch; }
+/* Cabe entero también en pantallas bajas. */
+.home .wordmark { max-height: max(8rem, 44svh); }
+.intro { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
+.intro p { max-width: 60ch; font-size: 1.375rem; line-height: 1.4; }
+.intro .note { font-size: 1.0625rem; }
+
+/* Los ojos miran al botón cuando vas a pulsarlo. */
+.home main:has(.button:hover, .button:focus-visible) .pupil { transform: translate(-13px, -14px); }
+
+@media (forced-colors: active) {
+  .eye { fill: Canvas; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pupil { transition: none; }
+}

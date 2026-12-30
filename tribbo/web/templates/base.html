@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Tribbo{% endblock %}</title>
+  <meta name="theme-color" content="#40ACBF">
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg').path }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', path='gabarito.woff2').path }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <header class="top">
+    {% block brand %}<a class="brand" href="/" aria-label="Tribbo, ir al inicio">{% include "_wordmark.html" %}</a>{% endblock %}
+    {% if logged_in %}
+    <nav aria-label="Principal">
+      {% if can_manage %}<a href="/admin"{% if request.url.path == "/admin" %} aria-current="page"{% endif %}>Panel</a>{% endif %}
+      <form method="post" action="/auth/logout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="quiet" type="submit">Salir</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+  <main id="contenido" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
