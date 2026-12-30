@@ -6,7 +6,8 @@
 - Conexión cifrada con Supabase y migraciones que se pueden deshacer.
 - Registro de auditoría, con borrado a los 90 días.
 - Primera versión de la API, con una página que indica si todo responde (`/health`).
-- Primera portada de la web, con el nombre Tribbo y su paleta.
+- Primera portada de la web, con el nombre Tribbo, su paleta y el canal de Twitch.
+- Menú y pie de página en toda la web, con páginas de sorteos, directos y privacidad.
 - Entrar y salir con Discord, solo para quien está en el servidor.
 - Panel reservado a quien tiene el rol de admin.
 

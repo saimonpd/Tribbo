@@ -27,6 +27,7 @@ def render(request: Request, name: str, status: int = 200, **context: Any) -> HT
     session = request.scope.get("session") or {}
     context["logged_in"] = "user_id" in session
     context["csrf"] = session.get("csrf", "")
+    context["channel"] = request.app.state.settings.twitch_channel
     return templates.TemplateResponse(request, name, context, status_code=status)
 
 

@@ -45,7 +45,10 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-p { margin: 0; max-width: 46ch; }
+h2, h3 { margin: 0; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+h2 { font-size: 1.75rem; }
+
+p { margin: 0; max-width: 46ch; overflow-wrap: anywhere; }
 
 a { color: inherit; text-underline-offset: 0.2em; }
 
@@ -67,9 +70,19 @@ main:focus { outline: none; }
 
 .brand { display: block; flex-shrink: 0; width: 7.5rem; }
 
-nav { display: flex; align-items: center; gap: 1.5rem; margin-left: auto; }
-nav a { padding-block: 0.5rem; font-weight: 600; }
-nav a[aria-current] { text-decoration-thickness: 3px; }
+nav ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+
+.menu { margin-right: auto; }
+.menu ul { gap: 0.25rem; }
+.menu a {
+  display: block;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.menu a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+.menu a[aria-current] { background: var(--color-950); color: var(--color-50); }
 
 .quiet {
   padding: 0.5rem 1rem;
@@ -79,6 +92,7 @@ nav a[aria-current] { text-decoration-thickness: 3px; }
   color: inherit;
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 .quiet:hover { background: var(--color-950); border-color: var(--color-950); color: var(--color-50); }
@@ -91,8 +105,10 @@ main {
   flex-direction: column;
   align-items: flex-start;
   gap: 1.5rem;
-  padding: clamp(2.5rem, 8vh, 6rem) var(--margin);
+  /* Abajo, sitio para los ojos que asoman del pie. */
+  padding: clamp(2.5rem, 8vh, 6rem) var(--margin) 11rem;
 }
+main h2 { margin-top: 1rem; }
 
 .button {
   display: inline-block;
@@ -122,25 +138,82 @@ main {
 .eye { fill: var(--color-50); }
 .pupil { transition: transform 0.25s ease-out; }
 
-/* Portada: un solo color y el nombre a todo lo ancho */
+/* Portada: el nombre a todo lo ancho y, debajo, la paleta en franjas */
 
-.home { background: var(--color-500); }
-.home .top:not(:has(nav)) { display: none; }
-.home main { justify-content: space-between; gap: 2.5rem; padding-bottom: var(--margin); }
-.home .top + main { padding-top: 1rem; }
-.home .top:not(:has(nav)) + main { padding-top: var(--margin); }
-.home h1 { max-width: 22ch; }
+.home main { gap: 0; padding: 0; align-items: stretch; }
+.home .menu { margin-left: -0.9rem; }
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5rem;
+  /* Algo menos que la pantalla, para que asome lo que hay debajo. */
+  min-height: min(90svh - 5rem, 56rem);
+  padding: 1.5rem var(--margin) 3rem;
+  background: var(--color-500);
+}
+.hero h1 { max-width: 26ch; font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.5rem); }
 /* Cabe entero también en pantallas bajas. */
-.home .wordmark { max-height: max(8rem, 44svh); }
+.hero .wordmark { max-height: max(8rem, 36svh); }
+
 .intro { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
 .intro p { max-width: 60ch; font-size: 1.375rem; line-height: 1.4; }
 .intro .note { font-size: 1.0625rem; }
 
+.coming { flex: 1; display: flex; flex-direction: column; }
+.coming > h2 { margin: 0; padding: 3.5rem var(--margin) 1.5rem; background: var(--color-300); }
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 0.75rem 3rem;
+  padding: 2.5rem var(--margin);
+}
+.band h3 { font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); letter-spacing: -0.02em; }
+.band p { font-size: 1.375rem; line-height: 1.4; }
+.band:nth-of-type(1) { background: var(--color-300); }
+.band:nth-of-type(2) { background: var(--color-200); }
+.band:nth-of-type(3) { flex: 1; align-content: start; padding-bottom: 11rem; background: var(--color-100); }
+
+@media (max-width: 45rem) {
+  .band { grid-template-columns: 1fr; }
+  /* El menú de admin cabe en una línea desde 320 px. */
+  .menu, .home .menu { margin-left: -0.45rem; }
+  .menu ul { gap: 0; }
+  .menu a { padding-inline: 0.45rem; font-size: 1.0625rem; }
+}
+
+/* Pie: los ojos de las bes asoman por encima */
+
+.foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 3rem var(--margin);
+  background: var(--color-950);
+  color: var(--color-50);
+}
+.foot :focus-visible { outline-color: var(--color-50); }
+.foot ul { gap: 0.5rem 2rem; }
+.foot nav a { display: inline-block; padding-block: 0.25rem; }
+.foot a[aria-current] { font-weight: 800; text-decoration-thickness: 3px; }
+.made-for { max-width: none; font-size: 1.75rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.small { max-width: 70ch; color: var(--color-200); font-size: 1rem; }
+
+.peek { position: absolute; right: var(--margin); bottom: calc(100% - 1px); width: clamp(11rem, 20vw, 17rem); }
+.peek .pupil { fill: var(--color-950); transform: translate(-12px, -10px); }
+/* Miran hacia los enlaces cuando los recorres. */
+.foot:has(a:hover, a:focus-visible) .pupil { transform: translate(-13px, 12px); }
+
 /* Los ojos miran al botón cuando vas a pulsarlo. */
-.home main:has(.button:hover, .button:focus-visible) .pupil { transform: translate(-13px, -14px); }
+.hero:has(.button:hover, .button:focus-visible) .pupil { transform: translate(-13px, -14px); }
 
 @media (forced-colors: active) {
   .eye { fill: Canvas; }
+  .peek { display: none; }
+  .menu a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
