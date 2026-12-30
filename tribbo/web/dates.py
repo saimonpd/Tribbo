@@ -1,6 +1,6 @@
 """Fechas de la web: siempre en hora de Madrid y en español, sin depender del sistema."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 MADRID = ZoneInfo("Europe/Madrid")
@@ -23,11 +23,20 @@ MONTHS = (
 FIELD_FORMAT = "%Y-%m-%dT%H:%M"
 
 
+def short_day(day: date) -> str:
+    """«31 de diciembre»."""
+    return f"{day.day} de {MONTHS[day.month - 1]}"
+
+
+def long_day(day: date) -> str:
+    """«jueves 31 de diciembre de 2026»."""
+    return f"{DAYS[day.weekday()]} {short_day(day)} de {day.year}"
+
+
 def readable(moment: datetime) -> str:
     """«jueves 31 de diciembre de 2026 a las 18:00»."""
     local = moment.astimezone(MADRID)
-    day = f"{DAYS[local.weekday()]} {local.day} de {MONTHS[local.month - 1]} de {local.year}"
-    return f"{day} a las {local:%H:%M}"
+    return f"{long_day(local.date())} a las {local:%H:%M}"
 
 
 def machine(moment: datetime) -> str:

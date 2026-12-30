@@ -13,6 +13,7 @@ from tribbo.bot.api import ApiClient
 from tribbo.bot.audit import Audit
 from tribbo.bot.raffle_commands import RaffleCommands
 from tribbo.bot.raffles import Raffles
+from tribbo.bot.stats import Stats
 from tribbo.bot.tasks import Tasks
 from tribbo.bot.welcome import Welcome
 from tribbo.core.config import Settings
@@ -52,7 +53,8 @@ class TribboBot(commands.Bot):
         raffles = Raffles(self)
         # Cada función que recibe tareas de la API añade aquí las suyas.
         tasks = Tasks(self, raffles.task_handlers)
-        for cog in (Welcome(self), Audit(self), raffles, RaffleCommands(self), tasks):
+        cogs = (Welcome(self), Audit(self), raffles, RaffleCommands(self), tasks, Stats(self))
+        for cog in cogs:
             await self.add_cog(cog, guild=guild)
         if self._sync_commands:
             try:

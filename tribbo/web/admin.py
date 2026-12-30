@@ -19,6 +19,8 @@ router = APIRouter(prefix="/admin")
 
 SETTINGS_PATH = "/admin/ajustes"
 RAFFLES_PATH = "/admin/sorteos"
+STATS_PATH = "/admin/estadisticas"
+AUDIT_PATH = "/admin/auditoria"
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,8 @@ class Section:
 # Cada apartado nuevo del panel se añade aquí: sale en la entrada y en su menú.
 SECTIONS = (
     Section(RAFFLES_PATH, "Sorteos", "Crear sorteos, sacar ganadores y ver cómo van."),
+    Section(STATS_PATH, "Estadísticas", "Cuánta gente hay, quién se queda y cuánto se participa."),
+    Section(AUDIT_PATH, "Auditoría", "Quién ha hecho qué en el servidor y en la web."),
     Section(SETTINGS_PATH, "Ajustes", "La bienvenida y los canales de sorteos y directos."),
 )
 

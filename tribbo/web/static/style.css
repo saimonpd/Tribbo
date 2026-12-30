@@ -203,6 +203,63 @@ main .raffles h2 { margin-top: 0; }
 .field label.check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
 .field label.check input { width: 1.5rem; min-height: 1.5rem; height: 1.5rem; margin: 0; flex-shrink: 0; accent-color: var(--color-950); }
 
+/* Estadísticas: una franja por pregunta, con la respuesta escrita en grande */
+
+.periods a { display: flex; align-items: center; min-height: 2.75rem; padding-inline: 0.25rem; font-weight: 600; }
+.periods a[aria-current] { box-shadow: inset 0 -4px 0 var(--color-950); font-weight: 800; text-decoration: none; }
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  align-self: stretch;
+  margin-inline: calc(-1 * var(--margin));
+  padding: 2rem var(--margin);
+  border-top: 2px solid var(--color-200);
+}
+main .strip h2 { margin: 0; font-size: 1.375rem; }
+/* Las franjas van pegadas, sin el hueco del resto de la página. */
+.strip + .strip { margin-top: -1.5rem; }
+.strip.strong { background: var(--color-200); border-top: 0; }
+.strip.tinted { background: var(--color-100); }
+.say { max-width: 24ch; font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); font-weight: 600; line-height: 1.2; }
+.figure { display: block; font-size: clamp(3.5rem, 2rem + 7vw, 6.5rem); font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+
+.chart { width: 100%; max-width: 48rem; margin: 1rem 0 0; }
+.chart figcaption { margin-bottom: 1rem; }
+.plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.75rem; font-size: 1rem; }
+/* Cada número queda a la altura de su raya. */
+.ticks { display: flex; flex-direction: column; justify-content: space-between; margin: -0.75em 0; padding: 0; list-style: none; line-height: 1.5; text-align: right; font-variant-numeric: tabular-nums; }
+.plot svg { width: 100%; height: 14rem; overflow: visible; }
+.plot .grid { stroke: var(--color-700); stroke-width: 1; }
+.plot .area { fill: var(--color-400); }
+.plot .line { fill: none; stroke: var(--color-950); stroke-width: 3; stroke-linejoin: round; }
+.plot .dot { stroke: var(--color-950); stroke-width: 9; stroke-linecap: round; }
+.dates { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; max-width: none; }
+
+.share { width: 100%; max-width: 40rem; height: 1.5rem; }
+.share .rest { fill: var(--color-50); }
+.share .part { fill: var(--color-950); }
+
+summary { min-height: 2.75rem; padding-block: 0.6rem; font-weight: 600; cursor: pointer; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.5rem; border-bottom: 2px solid var(--color-700); text-align: right; }
+th:first-child { text-align: left; font-weight: 600; }
+
+/* Auditoría: un diario, con la hora al margen */
+
+.form.filters { gap: 1rem; max-width: 56rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1.25rem; align-items: end; width: 100%; }
+.log { width: 100%; max-width: 48rem; }
+main .log h2 { padding-bottom: 0.5rem; border-bottom: 2px solid var(--color-950); font-size: 1.375rem; }
+.log ol { margin: 0; padding: 0; list-style: none; }
+.log li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.75rem; padding-block: 1rem; border-bottom: 2px solid var(--color-200); }
+.log time { font-weight: 800; font-variant-numeric: tabular-nums; }
+.log p { max-width: 60ch; font-size: 1.0625rem; white-space: pre-line; }
+.log .what { font-size: 1.1875rem; font-weight: 600; }
+.log .from { color: var(--color-800); }
+
 /* El nombre */
 
 .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
@@ -286,6 +343,11 @@ main .raffles h2 { margin-top: 0; }
   .eye { fill: Canvas; }
   .peek { display: none; }
   .menu a[aria-current], .subnav a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+  .plot .line, .plot .dot, .plot .grid { stroke: CanvasText; }
+  .plot .area { fill: none; }
+  .share .rest { fill: Canvas; stroke: CanvasText; }
+  .share .part { fill: CanvasText; }
+  .periods a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
   .field select { appearance: auto; padding-right: 0.8rem; background-image: none; }
   button.button, .notice.saved { border: 2px solid; }
 }

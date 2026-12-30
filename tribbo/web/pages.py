@@ -9,13 +9,15 @@ from sqlalchemy import select
 from tribbo.api.auth import CurrentMember, Discord
 from tribbo.core import raffles as raffle_rules
 from tribbo.core.models import Raffle
-from tribbo.web import admin, admin_raffles
+from tribbo.web import admin, admin_audit, admin_raffles, admin_stats
 from tribbo.web.raffle_views import member_names
 from tribbo.web.rendering import show
 
 router = APIRouter(include_in_schema=False)
 router.include_router(admin.router)
 router.include_router(admin_raffles.router)
+router.include_router(admin_stats.router)
+router.include_router(admin_audit.router)
 
 # Pocos, porque con la sesión iniciada cada nombre es una consulta a Discord.
 RESULTS_SHOWN = 5

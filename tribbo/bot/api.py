@@ -124,6 +124,10 @@ class ApiClient:
         }
         await self._request("POST", "/internal/audit", json=entry)
 
+    async def save_stats(self, *, members: int, alerts: int) -> None:
+        """Cuántas personas hay ahora y cuántas tienen los avisos activados."""
+        await self._request("POST", "/internal/stats", json={"members": members, "alerts": alerts})
+
     async def get_tasks(self) -> list[BotTask]:
         """Lo que la API ha dejado pendiente, en orden."""
         response = await self._request("GET", "/internal/tasks")
