@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+### Fase 8: comprobación final
+- Guía para probar todo Tribbo en el servidor de pruebas.
+
 ### Fase 7: puesta en marcha
 - Guía para instalar Tribbo en una máquina virtual con Ubuntu Server.
 - La web y el bot se encienden solos, con HTTPS en la red local.

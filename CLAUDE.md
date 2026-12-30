@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tribbo es un bot de Discord y una web para la comunidad de un creador de contenido de Twitch. Un solo servidor de Discord y un solo canal. Habla con la persona en español.
 
-**Estado:** fase 7 terminada: todo hecho y preparado para el servidor. Falta que la persona lo pruebe y lo instale. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
+**Estado:** las 8 fases están hechas. Falta que la persona lo pruebe (`docs/probar-todo.md`) y lo instale (`docs/puesta-en-marcha.md`). Las fases están en `README.md`. Actualiza esta línea en cada pull request.
 
 ## Normas de la persona
 - **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
