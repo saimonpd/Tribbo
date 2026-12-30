@@ -74,8 +74,16 @@ En el servidor de pruebas basta con un rol normal que haga de sub. Copia su ID �
 
 ## Lo que queda
 
-- **`DATABASE_URL`:** en Supabase, abre `tribo-dev`, pulsa **Connect** y copia la cadena **Session pooler**. Cambia el principio `postgresql://` por `postgresql+asyncpg://` y pon tu contraseña donde lo indica. Si la contraseña tiene símbolos como `@`, `/` o `#`, lo más fácil es generar otra solo con letras y números.
+- **`DATABASE_URL`:** en Supabase, abre `tribo-dev`, pulsa **Connect** y copia la cadena **Session pooler**. Cambia el principio `postgresql://` por `postgresql+asyncpg://` y pon tu contraseña en lugar de `[YOUR-PASSWORD]`, sin dejar los corchetes. Si la contraseña tiene símbolos como `@`, `/` o `#`, lo más fácil es generar otra solo con letras y números.
 - **`SESSION_SECRET` e `INTERNAL_API_TOKEN`:** ejecuta esto dos veces y usa un resultado distinto para cada una:
   ```bash
   python3.13 -c "import secrets; print(secrets.token_urlsafe(48))"
   ```
+
+## Comprobar que todo funciona
+
+Con `.venv` creado, protege el archivo y pruébalo. El comprobador no enseña ninguna clave ni cambia nada:
+```bash
+chmod 600 .env
+.venv/bin/python scripts/check_env.py --online
+```
