@@ -230,3 +230,32 @@ async def test_every_entry_can_win(new_raffle, service, sessions):
         raffle = await session.get(Raffle, raffle_id)
     seen = {(await service._choose(raffle, 1))[0] for _ in range(200)}
     assert seen == {1, 2, 3, 4}
+
+
+async def test_a_raffle_stuck_without_winner_can_be_cancelled(
+    new_raffle, service, sessions, state, discord
+):
+    raffle_id = await new_raffle(people=1)
+    discord.is_down = True
+    with pytest.raises(RaffleError):
+        await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    async with sessions.begin() as session:
+        await raffles.cancel(session, raffle_id, actor_id=ACTOR, source="web")
+    discord.is_down = False
+    await service.check(datetime.now(UTC))
+    raffle, draws = await state(raffle_id)
+    assert (raffle.status, draws) == ("cancelled", [])
+
+
+async def test_old_raffles_are_deleted_with_their_people(new_raffle, service, sessions):
+    old, recent = await new_raffle(people=2), await new_raffle(people=1)
+    await service.draw(old, actor_id=ACTOR, source="web")
+    now = datetime.now(UTC)
+    async with sessions.begin() as session:
+        (await raffles.find(session, old)).ends_at = now - timedelta(days=366)
+    async with sessions.begin() as session:
+        assert await raffles.delete_expired(session, now) == 1
+    async with sessions() as session:
+        assert [r.id for r in await raffles.recent(session)] == [recent]
+        assert await raffles.count_entries(session, [old, recent]) == {old: 0, recent: 1}
+        assert await raffles.draws(session, old) == []

@@ -17,6 +17,7 @@ from tribbo.web.rendering import show
 router = APIRouter(prefix="/admin")
 
 SETTINGS_PATH = "/admin/ajustes"
+RAFFLES_PATH = "/admin/sorteos"
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class Section:
 
 # Cada apartado nuevo del panel se añade aquí: sale en la entrada y en su menú.
 SECTIONS = (
+    Section(RAFFLES_PATH, "Sorteos", "Crear sorteos, sacar ganadores y ver cómo van."),
     Section(SETTINGS_PATH, "Ajustes", "La bienvenida y los canales de sorteos y directos."),
 )
 

@@ -1,0 +1,15 @@
+{# Piezas de los sorteos en el panel. #}
+
+{% macro state(raffle, now) -%}
+{% if raffle.status == "open" and raffle.ends_at > now %}Abierto{% elif raffle.status == "open" %}Abierto, a punto de cerrarse{% elif raffle.status == "closed" %}Cerrado, falta sacar ganador{% elif raffle.status == "drawn" %}Con resultado{% else %}Cancelado{% endif %}
+{%- endmacro %}
+
+{% macro when(moment) -%}
+<time datetime="{{ moment | iso }}">{{ moment | fecha }}</time>
+{%- endmacro %}
+
+{% macro channel_warning() %}
+<div class="notice failed">
+  <p>No hay canal de sorteos, así que no se anuncian en Discord y nadie puede participar. <a href="/admin/ajustes">Elígelo en los ajustes</a>.</p>
+</div>
+{% endmacro %}

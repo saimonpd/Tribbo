@@ -35,6 +35,21 @@ aria-describedby="{{ name }}-help{% if warning %} {{ name }}-warning{% endif %}{
 </div>
 {% endmacro %}
 
+{% macro input_field(name, label, help, value, error="", type="text", inputmode="") %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  {{ messages(name, help, "", error) }}
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}" autocomplete="off"{% if inputmode %} inputmode="{{ inputmode }}"{% endif %} {{ described(name, "", error) }}>
+</div>
+{% endmacro %}
+
+{% macro checkbox_field(name, label, help, checked) %}
+<div class="field">
+  <label class="check"><input id="{{ name }}" name="{{ name }}" type="checkbox"{% if checked %} checked{% endif %} {{ described(name, "", "") }}> {{ label }}</label>
+  {{ messages(name, help, "", "") }}
+</div>
+{% endmacro %}
+
 {% macro textarea_field(name, label, help, value, error="", rows=5) %}
 <div class="field">
   <label for="{{ name }}">{{ label }}</label>
