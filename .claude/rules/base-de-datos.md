@@ -7,6 +7,7 @@ paths:
 # Base de datos
 - Antes de crear o cambiar tablas, usa la skill `supabase-postgres-best-practices`. Si choca con estas reglas, mandan estas.
 - Solo la API abre sesiones de base de datos.
+- La conexión siempre verifica el servidor con `certs/supabase-ca-2021.crt` (caduca en abril de 2031). Nunca `ssl="require"` ni sin `ssl`.
 - Todo cambio de esquema es una migración de Alembic reversible. Nunca desde el panel ni el MCP.
 - Cada tabla nueva activa RLS sin políticas en su migración: así la API pública de Supabase no enseña nada.
 - Los IDs de Discord van en `BigInteger`; en JSON y HTML, como texto.

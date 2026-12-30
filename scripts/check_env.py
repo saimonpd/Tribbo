@@ -8,6 +8,7 @@ Las pruebas con --online solo leen: no cambian nada en Discord, Twitch ni Supaba
 
 import asyncio
 import re
+import ssl
 import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 ROOT = Path(__file__).resolve().parent.parent
 DISCORD_API = "https://discord.com/api/v10"
+SUPABASE_CA = ROOT / "certs/supabase-ca-2021.crt"
 
 ADMINISTRATOR = 1 << 3
 NEEDED_PERMISSIONS = {
@@ -53,7 +55,7 @@ def check_database_url(value: str) -> str | None:
         return "falta poner tu contraseña"
     if url.password.startswith("[") and url.password.endswith("]"):
         return "quita los corchetes [ ] de alrededor de la contraseña"
-    if not (url.host or "").endswith((".supabase.com", ".supabase.co")):
+    if not re.fullmatch(r"[a-z0-9.-]+\.supabase\.(com|co)", url.host or ""):
         return "el servidor no parece de Supabase (¿hay un símbolo raro en la contraseña?)"
     if url.port == 6543:
         return "es la cadena Transaction pooler; usa Session pooler (puerto 5432)"
@@ -202,7 +204,9 @@ def check_twitch(env: Env, http: httpx.Client) -> bool:
 
 
 async def check_database(env: Env) -> bool:
-    engine = create_async_engine(env["DATABASE_URL"], connect_args={"timeout": 15})
+    # Sin esto, asyncpg aceptaría enviar la contraseña sin cifrar o a un servidor falso.
+    tls = ssl.create_default_context(cafile=SUPABASE_CA)
+    engine = create_async_engine(env["DATABASE_URL"], connect_args={"timeout": 15, "ssl": tls})
     try:
         async with engine.connect() as connection:
             await connection.execute(text("select 1"))
@@ -239,8 +243,9 @@ def main() -> int:
     print("Formato")
     for name in expected:
         report(name not in problems, f"{name}: {problems.get(name, 'bien')}")
-    if extra := sorted(set(env) - set(expected)):
-        print(f"  Sobran, no se usan: {', '.join(extra)}")
+    if extra := len(set(env) - set(expected)):
+        # Sin nombres: una clave pegada en una línea suelta aparecería aquí como nombre.
+        print(f"  Hay {extra} líneas que no corresponden a ninguna variable de .env.example")
     if path.stat().st_mode & 0o077:
         print("  Otros usuarios del equipo pueden leer .env. Se arregla con: chmod 600 .env")
 

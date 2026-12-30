@@ -39,6 +39,7 @@ def test_valid_env_has_no_problems():
         ("DATABASE_URL", VALID["DATABASE_URL"].replace("clave", "[YOUR-PASSWORD]")),
         ("DATABASE_URL", VALID["DATABASE_URL"].replace("clave", "[clave]")),
         ("DATABASE_URL", VALID["DATABASE_URL"].replace("5432", "6543")),
+        ("DATABASE_URL", VALID["DATABASE_URL"].replace("clave", "cla@ve")),
         ("SESSION_SECRET", "abc123"),
     ],
 )
@@ -55,3 +56,16 @@ def test_the_everyone_role_cannot_be_admin():
 
 def test_internal_secrets_must_be_different():
     assert "INTERNAL_API_TOKEN" in problems(INTERNAL_API_TOKEN=VALID["SESSION_SECRET"])
+
+
+def test_a_loose_secret_is_never_printed(tmp_path, monkeypatch, capsys):
+    env_file, example = tmp_path / ".env", tmp_path / ".env.example"
+    example.write_text("DISCORD_BOT_TOKEN=\n")
+    env_file.write_text("DISCORD_BOT_TOKEN=\nCLAVE_PEGADA_SUELTA\n")
+    monkeypatch.setattr(check_env, "ROOT", tmp_path)
+    monkeypatch.setattr("sys.argv", ["check_env.py"])
+
+    assert check_env.main() == 1
+    output = capsys.readouterr().out
+    assert "CLAVE_PEGADA_SUELTA" not in output
+    assert "Hay 1 líneas" in output
