@@ -36,6 +36,8 @@ def test_environment_must_be_explicit(settings: Settings, monkeypatch, environme
         {"database_url": "postgresql+asyncpg://u:cla@ve:privada@localhost/x"},
         {"discord_admin_role_id": 2},  # el ID del servidor: @everyone
         {"discord_mod_role_id": 2},
+        {"discord_stream_alerts_role_id": 4},  # el botón de avisos daría moderación
+        {"discord_stream_alerts_role_id": 5},
     ],
 )
 def test_unsafe_settings_are_rejected_without_showing_them(settings: Settings, changes: dict):

@@ -144,6 +144,14 @@ class ActorIn(BaseModel):
     actor_id: DiscordId
 
 
+class RedrawIn(ActorIn):
+    even_if_claimed: bool = False
+
+
+class AnnouncedIn(BaseModel):
+    draw_ids: list[int]
+
+
 class MemberIn(BaseModel):
     member_id: DiscordId
 
@@ -240,6 +248,11 @@ async def save_raffle_message(raffle_id: int, message: MessageIn, session: Trans
     raffle.channel_id, raffle.message_id = message.channel_id, message.message_id
 
 
+@router.post("/raffles/{raffle_id}/announced", status_code=status.HTTP_204_NO_CONTENT)
+async def winners_announced(raffle_id: int, new: AnnouncedIn, session: Transaction) -> None:
+    await raffles.announced(session, raffle_id, new.draw_ids)
+
+
 @router.post("/raffles/{raffle_id}/entries")
 async def join_raffle(raffle_id: int, member: MemberIn, service: Raffles) -> JoinOut:
     return JoinOut(result=await service.join(raffle_id, member.member_id))
@@ -263,10 +276,15 @@ async def cancel_raffle(
 
 @router.post("/draws/{draw_id}/redraw", status_code=status.HTTP_204_NO_CONTENT)
 async def redraw(
-    draw_id: int, actor: ActorIn, request: Request, discord: Discord, service: Raffles
+    draw_id: int, actor: RedrawIn, request: Request, discord: Discord, service: Raffles
 ) -> None:
     await verify_moderator(actor, request, discord)
-    await service.redraw(draw_id, actor_id=actor.actor_id, source="discord")
+    await service.redraw(
+        draw_id,
+        actor_id=actor.actor_id,
+        source="discord",
+        even_if_claimed=actor.even_if_claimed,
+    )
 
 
 @router.post("/raffles/{raffle_id}/claim", status_code=status.HTTP_204_NO_CONTENT)

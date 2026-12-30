@@ -13,6 +13,8 @@ from tribbo.core.models import Stream
 RESUME_MARGIN = timedelta(minutes=30)
 # Si la API ha estado apagada, no se avisa de algo que empezó hace mucho.
 LATE = timedelta(hours=1)
+# Sin noticias de Twitch durante más tiempo, ya no se puede decir que siga en directo.
+STALE = timedelta(minutes=10)
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,12 @@ class LiveStream:
 async def current(session: AsyncSession) -> Stream | None:
     query = select(Stream).where(Stream.ended_at.is_(None)).order_by(Stream.id.desc()).limit(1)
     return await session.scalar(query)
+
+
+async def live_now(session: AsyncSession, now: datetime) -> Stream | None:
+    """Para enseñarlo en la web: el directo en marcha del que se sabe hace poco."""
+    stream = await current(session)
+    return stream if stream is not None and now - stream.last_seen_at < STALE else None
 
 
 async def update(session: AsyncSession, live: LiveStream | None, now: datetime) -> None:

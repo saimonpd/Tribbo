@@ -18,13 +18,12 @@ def upgrade() -> None:
         sa.Column("occurred_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("kind in ('join', 'leave')", name=op.f("member_events_kind_check")),
         sa.PrimaryKeyConstraint("id", name=op.f("member_events_pkey")),
-        schema="tribbo",
-    )
-    op.create_index(
-        op.f("member_events_member_id_occurred_at_idx"),
-        "member_events",
-        ["member_id", "occurred_at"],
-        unique=False,
+        sa.UniqueConstraint(
+            "member_id",
+            "kind",
+            "occurred_at",
+            name=op.f("member_events_member_id_kind_occurred_at_key"),
+        ),
         schema="tribbo",
     )
     op.create_index(
@@ -73,8 +72,5 @@ def downgrade() -> None:
     op.drop_table("server_settings", schema="tribbo")
     op.drop_index(
         op.f("member_events_occurred_at_idx"), table_name="member_events", schema="tribbo"
-    )
-    op.drop_index(
-        op.f("member_events_member_id_occurred_at_idx"), table_name="member_events", schema="tribbo"
     )
     op.drop_table("member_events", schema="tribbo")

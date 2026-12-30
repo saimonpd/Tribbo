@@ -2,7 +2,8 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,6 +18,8 @@ ALERTS_ROLE = 6
 WELCOME_ROLE = 7
 OTHER_ROLE = 8
 CHANNEL = 50
+RAFFLES_CHANNEL = 51
+STREAMS_CHANNEL = 52
 MODERATOR = 900
 OTHER_GUILD = 999
 NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
@@ -71,15 +74,40 @@ class FakeApi:
             "welcome_channel_id": str(CHANNEL),
             "welcome_role_id": str(WELCOME_ROLE),
             "welcome_message": "¡Hola, {nombre}! Esto es {servidor}.",
-            "raffles_channel_id": None,
+            "raffles_channel_id": str(RAFFLES_CHANNEL),
             "streams_channel_id": None,
         }
+        self.tasks: list[dict[str, Any]] = []
+        self.finished: list[int] = []
+        self.raffles: dict[int, dict[str, Any]] = {}
+        self.join_result = "joined"
+        # Respuestas de error por ruta, y lo que pide el bot sobre los sorteos.
+        self.errors: dict[str, httpx.Response] = {}
+        self.raffle_calls: list[tuple[str, dict[str, Any]]] = []
+
+    def add_task(self, kind: str, *, age: timedelta = timedelta(), **payload: Any) -> int:
+        task_id = len(self.tasks) + 1
+        created_at = (datetime.now(UTC) - age).isoformat()
+        task = {"id": task_id, "kind": kind, "payload": payload, "created_at": created_at}
+        self.tasks.append(task)
+        return task_id
+
+    def refuse(self, path: str, status: int, detail: str = "Motivo de la API") -> None:
+        self.errors[f"/internal{path}"] = httpx.Response(status, json={"detail": detail})
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        self.calls.append(path)
+        if path != "/internal/tasks":  # se piden cada 3 segundos y taparían las demás
+            self.calls.append(path)
         if self.down:
             raise httpx.ConnectError("caída", request=request)
+        if path in self.errors:
+            return self.errors[path]
+        if path.startswith("/internal/tasks"):
+            return self._handle_task(path)
+        if path.startswith(("/internal/raffles", "/internal/draws")):
+            body = json.loads(request.content) if request.content else None
+            return self._handle_raffle(path.removeprefix("/internal"), body)
         if path == "/internal/settings":
             return httpx.Response(200, json=self.settings)
         if path == "/internal/audit/last":
@@ -92,6 +120,29 @@ class FakeApi:
             return httpx.Response(422)
         else:
             self.audit.setdefault(int(body["discord_entry_id"]), body)
+        return httpx.Response(204)
+
+    def _handle_task(self, path: str) -> httpx.Response:
+        if path == "/internal/tasks":
+            pending = [task for task in self.tasks if task["id"] not in self.finished]
+            return httpx.Response(200, json=pending[:20])
+        self.finished.append(int(path.split("/")[-2]))
+        return httpx.Response(204)
+
+    def _handle_raffle(self, path: str, body: dict[str, Any] | None) -> httpx.Response:
+        if body is None:
+            if path == "/raffles":
+                newest_first = sorted(self.raffles.values(), key=lambda raffle: -raffle["id"])
+                empty = {"entries": 0, "draws": []}
+                return httpx.Response(200, json=[raffle | empty for raffle in newest_first])
+            return httpx.Response(200, json=self.raffles[int(path.split("/")[-1])])
+        self.raffle_calls.append((path, body))
+        if path.endswith("/entries"):
+            raffle = self.raffles[int(path.split("/")[-2])]
+            raffle["entries"] += self.join_result == "joined"
+            return httpx.Response(200, json={"result": self.join_result})
+        if path.endswith("/message"):
+            self.raffles[int(path.split("/")[-2])] |= body
         return httpx.Response(204)
 
 
@@ -108,7 +159,12 @@ class FakeDiscord:
         self.audit_error: Exception | None = None
         self.audit_log: list[dict[str, Any]] = []
         self.audit_requests = 0
-        for method in ("send_message", "add_role", "remove_role", "get_audit_logs"):
+        self.edits: list[dict[str, Any]] = []
+        self.edit_error: Exception | None = None
+        # Lo que ve quien usa un botón o un comando.
+        self.answers: list[dict[str, Any]] = []
+        methods = ("send_message", "edit_message", "add_role", "remove_role", "get_audit_logs")
+        for method in methods:
             setattr(bot.http, method, getattr(self, method))
 
     # Peticiones del bot a Discord
@@ -117,22 +173,26 @@ class FakeDiscord:
         if self.send_error:
             raise self.send_error
         self.sent.append({"channel_id": channel_id} | params.payload)
-        return {
-            "id": str(10_000 + len(self.sent)),
-            "channel_id": str(channel_id),
-            "author": user(BOT, bot=True),
-            "content": params.payload["content"],
-            "timestamp": NOW.isoformat(),
-            "edited_timestamp": None,
-            "tts": False,
-            "mention_everyone": False,
-            "mentions": [],
-            "mention_roles": [],
-            "attachments": [],
-            "embeds": [],
-            "pinned": False,
-            "type": 0,
-        }
+        return message(10_000 + len(self.sent), channel_id, params.payload)
+
+    async def edit_message(
+        self, channel_id: int, message_id: int, *, params: Any
+    ) -> dict[str, Any]:
+        if self.edit_error:
+            raise self.edit_error
+        self.edits.append({"channel_id": channel_id, "id": message_id} | params.payload)
+        return message(message_id, channel_id, params.payload)
+
+    async def answer(self, route: Any, _session: Any = None, **options: Any) -> dict[str, Any]:
+        """Sustituye a la parte de discord.py que responde a los botones y los comandos."""
+        payload = options.get("payload") or {}
+        if route.path.endswith("/callback"):
+            payload = {"type": payload["type"]} | (payload.get("data") or {})
+        message_id = 20_000 + len(self.answers)
+        self.answers.append({"id": message_id} | payload)
+        if route.path.endswith("/callback"):
+            return {"interaction": {"id": "1", "type": 3}}
+        return message(message_id, RAFFLES_CHANNEL, payload)
 
     async def add_role(self, _guild: int, member: int, role: int, *, reason: str) -> None:
         self._change_role("add", member, role)
@@ -179,11 +239,108 @@ class FakeDiscord:
         if live:
             self.state.parse_guild_audit_log_entry_create({"guild_id": str(guild), **payload})
 
+    async def press(self, custom_id: str, *, member_id: int = 100, message_id: int = 77) -> None:
+        """Pulsa un botón. El mensaje puede ser de antes de que arrancara este bot."""
+        button = {"type": 2, "style": 1, "label": "x", "custom_id": custom_id}
+        content = {"components": [{"type": 1, "components": [button]}]}
+        await self._interact(
+            3,
+            member_id,
+            {"component_type": 2, "custom_id": custom_id},
+            message=message(message_id, RAFFLES_CHANNEL, content),
+        )
+
+    async def command(self, name: str, *, member_id: int = MODERATOR, **options: Any) -> None:
+        """Usa `/sorteo`. Con `focused` pide el autocompletado de esa opción."""
+        focused = options.pop("focused", None)
+        kinds = {bool: 5, int: 4, str: 3}
+        given = [
+            {"name": key, "type": kinds[type(value)], "value": value}
+            | ({"focused": True} if key == focused else {})
+            for key, value in options.items()
+        ]
+        data = {
+            "id": "5",
+            "name": "sorteo",
+            "type": 1,
+            "guild_id": str(HOME),
+            "options": [{"name": name, "type": 1, "options": given}],
+        }
+        await self._interact(4 if focused else 2, member_id, data)
+
+    async def _interact(
+        self, kind: int, member_id: int, data: dict[str, Any], **extra: Any
+    ) -> None:
+        self.state.parse_interaction_create(
+            {
+                "id": "1",
+                "application_id": str(BOT),
+                "type": kind,
+                "token": "x",
+                "version": 1,
+                "guild_id": str(HOME),
+                "channel_id": str(RAFFLES_CHANNEL),
+                "member": member(member_id) | {"permissions": "0"},
+                "data": data,
+                "attachment_size_limit": 0,
+                "entitlements": [],
+            }
+            | extra
+        )
+        await settle()
+
     def connect(self) -> None:
         self.state.dispatch("connect")
 
     def mention_ids(self) -> list[list[str]]:
         return [message["allowed_mentions"].get("users", []) for message in self.sent]
+
+
+def message(message_id: int, channel_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(message_id),
+        "channel_id": str(channel_id),
+        "author": user(BOT, bot=True),
+        "content": payload.get("content") or "",
+        "components": payload.get("components") or [],
+        "timestamp": NOW.isoformat(),
+        "edited_timestamp": None,
+        "tts": False,
+        "mention_everyone": False,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "embeds": [],
+        "pinned": False,
+        "type": 0,
+    }
+
+
+def raffle(raffle_id: int = 7, **fields: Any) -> dict[str, Any]:
+    """Un sorteo abierto, como lo cuenta la API."""
+    return {
+        "id": raffle_id,
+        "prize": "Taza",
+        "description": "",
+        "status": "open",
+        "subs_only": False,
+        "winners": 1,
+        "claim_hours": None,
+        "ends_at": (datetime.now(UTC) + timedelta(hours=2)).isoformat(),
+        "channel_id": None,
+        "message_id": None,
+        "entries": 0,
+        "draws": [],
+    } | fields
+
+
+def draw(draw_id: int, member_id: int, **fields: Any) -> dict[str, Any]:
+    empty = {"claim_until": None, "claimed_at": None, "replaced_at": None}
+    return {"id": draw_id, "member_id": str(member_id)} | empty | fields
+
+
+def button_ids(sent: dict[str, Any]) -> list[str]:
+    return re.findall(r'"custom_id": "([^"]+)"', json.dumps(sent.get("components")))
 
 
 def user(user_id: int, *, bot: bool = False) -> dict[str, Any]:

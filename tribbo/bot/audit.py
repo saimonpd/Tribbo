@@ -6,12 +6,12 @@ from datetime import UTC, datetime
 from itertools import chain, repeat
 from typing import TYPE_CHECKING
 
-import aiohttp
 import discord
 from discord.ext import commands
 
 from tribbo.bot.api import ApiError
 from tribbo.bot.audit_entries import describe, is_own_role_change
+from tribbo.bot.errors import DISCORD_ERRORS
 
 if TYPE_CHECKING:
     from tribbo.bot.client import TribboBot
@@ -124,7 +124,7 @@ class Audit(commands.Cog):
         except discord.Forbidden:
             logger.error("El bot no tiene permiso para ver el registro de auditoría")
             return True
-        except (discord.HTTPException, aiohttp.ClientError, OSError) as error:
+        except DISCORD_ERRORS as error:
             logger.warning("Discord no da la auditoría (%s)", type(error).__name__)
             return False
         except Exception:

@@ -11,6 +11,11 @@ from discord.ext import commands
 from tribbo.bot.alerts import AlertsView
 from tribbo.bot.api import ApiClient
 from tribbo.bot.audit import Audit
+from tribbo.bot.raffle_commands import RaffleCommands
+from tribbo.bot.raffles import Raffles
+from tribbo.bot.stats import Stats
+from tribbo.bot.streams import Streams
+from tribbo.bot.tasks import Tasks
 from tribbo.bot.welcome import Welcome
 from tribbo.core.config import Settings
 
@@ -46,7 +51,20 @@ class TribboBot(commands.Bot):
     async def setup_hook(self) -> None:
         self.add_view(self.alerts_view)
         guild = discord.Object(self.config.discord_guild_id)
-        for cog in (Welcome(self), Audit(self)):
+        raffles = Raffles(self)
+        streams = Streams(self)
+        # Cada función que recibe tareas de la API añade aquí las suyas.
+        tasks = Tasks(self, raffles.task_handlers | streams.task_handlers)
+        cogs = (
+            Welcome(self),
+            Audit(self),
+            raffles,
+            RaffleCommands(self),
+            streams,
+            tasks,
+            Stats(self),
+        )
+        for cog in cogs:
             await self.add_cog(cog, guild=guild)
         if self._sync_commands:
             try:
@@ -67,14 +85,17 @@ class TribboBot(commands.Bot):
         if not self.is_home(guild.id):
             logger.warning("El bot está en otro servidor (%s) y lo ignora", guild.id)
 
-    def run_in_background(self, work: Coroutine[Any, Any, None]) -> None:
+    def run_in_background(self, work: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
         """Lanza una tarea sin esperarla. Al apagar se le dan unos segundos para acabar."""
         task = asyncio.create_task(work)
         # asyncio no guarda las tareas: sin esta referencia podrían desaparecer a medias.
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        return task
 
     async def close(self) -> None:
+        if isinstance(welcome := self.get_cog("Welcome"), Welcome):
+            welcome.stop_waiting()
         if self._tasks:
             _, unfinished = await asyncio.wait(self._tasks, timeout=SHUTDOWN_SECONDS)
             for task in unfinished:

@@ -57,6 +57,14 @@ class Settings(BaseSettings):
         # El ID del servidor es también el del rol @everyone: daría acceso a todo el mundo.
         if self.discord_guild_id in {self.discord_admin_role_id, self.discord_mod_role_id}:
             raise ValueError("los roles de admin y moderación no pueden ser el ID del servidor")
+        # El rol de avisos se lo pone cualquiera con un botón.
+        if self.discord_stream_alerts_role_id in {
+            self.discord_guild_id,
+            self.discord_admin_role_id,
+            self.discord_mod_role_id,
+            self.discord_sub_role_id,
+        }:
+            raise ValueError("el rol de avisos no puede tener otro uso")
         return self
 
 

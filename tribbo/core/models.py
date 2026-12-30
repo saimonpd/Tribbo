@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     Text,
     TypeDecorator,
+    UniqueConstraint,
     func,
     text,
 )
@@ -86,7 +87,7 @@ class MemberEvent(Base):
     __tablename__ = "member_events"
     __table_args__ = (
         CheckConstraint("kind in ('join', 'leave')", name="kind"),
-        Index(None, "member_id", "occurred_at"),
+        UniqueConstraint("member_id", "kind", "occurred_at"),
     )
 
     id: Mapped[int] = mapped_column(BigId, Identity(always=True), primary_key=True)
@@ -153,6 +154,7 @@ class RaffleDraw(Base):
     drawn_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # Vacío si lo sacó el sistema al acabar el plazo.
     drawn_by: Mapped[int | None] = mapped_column(BigInteger)
+    # Vacío hasta que el bot lo anuncia, o si el sorteo no tiene plazo.
     claim_until: Mapped[datetime | None] = mapped_column(UtcDateTime)
     claimed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # Con fecha, el premio pasó a otra persona.

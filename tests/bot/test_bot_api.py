@@ -4,14 +4,18 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
+from fakes import MODERATOR
 from sqlalchemy import select
+from test_raffles import FakeDiscord
 
 from tribbo.api.app import create_app
+from tribbo.api.raffles import RaffleService
 from tribbo.bot.api import ApiClient, ApiError, create_http
 from tribbo.bot.audit_entries import AuditEvent
 from tribbo.bot.client import TribboBot
 from tribbo.core import server_settings
 from tribbo.core.models import AuditEntry, MemberEvent
+from tribbo.core.raffles import JoinResult
 
 NOW = datetime(2027, 1, 1, tzinfo=UTC)
 BIG_ID = 2**62
@@ -47,6 +51,55 @@ async def test_works_with_the_real_api(settings, sessions):
         assert (await session.scalars(select(MemberEvent))).one().kind == "leave"
 
 
+async def test_raffles_work_with_the_real_api(settings, sessions):
+    app = create_app(settings)
+    discord = FakeDiscord()
+    discord.members = {MODERATOR: {settings.discord_mod_role_id}, BIG_ID: set(), 7: set()}
+    app.state.sessions, app.state.discord = sessions, discord
+    app.state.raffles = RaffleService(settings, sessions, discord)
+    real = create_http(settings)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url=real.base_url, headers=real.headers
+    ) as http:
+        api = ApiClient(http)
+        new = {
+            "prize": "Taza",
+            "description": "",
+            "duration_minutes": 60,
+            "subs_only": False,
+            "winners": 1,
+            "claim_hours": 24,
+        }
+        with pytest.raises(ApiError) as denied:
+            await api.create_raffle(actor_id=7, **new)
+        assert (denied.value.rejected, "moderadores" in denied.value.detail) == (True, True)
+        await api.create_raffle(actor_id=MODERATOR, **new)
+        await api.create_raffle(actor_id=MODERATOR, **new)
+        [task, _] = await api.get_tasks()
+        assert (task.kind, task.payload) == ("raffle.refresh", {"raffle_id": 1})
+        await api.finish_task(task.id)
+
+        await api.save_raffle_message(1, BIG_ID, BIG_ID + 1)
+        assert await api.join_raffle(1, BIG_ID) == JoinResult.JOINED
+        assert await api.join_raffle(1, BIG_ID) == JoinResult.ALREADY
+        await api.draw_raffle(1, MODERATOR)
+        raffle = await api.get_raffle(1)
+        assert (raffle.status, raffle.entries, raffle.message_id) == ("drawn", 1, BIG_ID + 1)
+        [draw] = raffle.current_draws
+        assert (draw.member_id, draw.claimed_at) == (BIG_ID, None)
+        with pytest.raises(ApiError, match="409") as refused:
+            await api.redraw(draw.id, MODERATOR, even_if_claimed=False)
+        assert "No queda nadie" in refused.value.detail
+        assert draw.claim_until is None  # el plazo empieza al anunciarlo
+        await api.confirm_announcement(1, [draw.id])
+        assert (await api.get_raffle(1)).draws[0].claim_until is not None
+        await api.claim_prize(1, BIG_ID)
+        await api.cancel_raffle(2, MODERATOR)
+        assert [r.status for r in await api.get_raffles()] == ["cancelled", "drawn"]
+        assert [t.kind for t in await api.get_tasks()].count("raffle.winners") == 1
+    await real.aclose()
+
+
 async def test_settings_are_remembered_for_30_seconds(server, api, clock):
     client = server.bot.api
     await client.get_settings()
@@ -78,6 +131,8 @@ async def test_unknown_settings_are_an_error(server, api):
     ("response", "rejected"),
     [
         (httpx.Response(422, text="dato privado"), True),
+        (httpx.Response(409, json={"detail": "dato privado"}), True),
+        (httpx.Response(403, text="dato privado"), False),
         (httpx.Response(500, text="dato privado"), False),
         (httpx.Response(401, text="dato privado"), False),
         (httpx.Response(200, text="dato privado"), False),

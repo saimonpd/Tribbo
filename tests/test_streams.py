@@ -125,3 +125,11 @@ async def test_failures_are_not_taken_as_offline(settings, status, token_status)
     with pytest.raises(TwitchError) as error:
         await client.get_stream()
     assert "secret" not in str(error.value)
+
+
+async def test_the_web_stops_showing_a_stream_without_news(at, sessions):
+    await at(1, live())
+    async with sessions() as session:
+        for minute, is_live in ((5, True), (12, False)):
+            found = await streams.live_now(session, START + timedelta(minutes=minute))
+            assert (found is not None) == is_live
