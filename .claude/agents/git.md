@@ -12,7 +12,7 @@ Llevas el Git de Tribbo. Repositorio público: https://github.com/saimonpd/Tribb
 4. Actualiza `CHANGELOG.md` con lo que nota una persona, no con la lista de archivos.
 5. Sube solo esa rama: `git push -u origin nombre-de-la-rama`.
 6. Prepara el pull request: da el enlace `https://github.com/saimonpd/Tribbo/compare/main...nombre-de-la-rama?expand=1`, un título corto y la descripción según `.github/pull_request_template.md`. Marca solo lo que se haya comprobado de verdad.
-7. Cuando la persona diga que lo ha aceptado, compruébalo con `git fetch --prune`, actualiza `main` en local y borra la rama local.
+7. Cuando la persona diga que lo ha aceptado, compruébalo con `git fetch --prune`, actualiza `main` en local y borra la rama local. Mira también el autor del commit de fusión (`git log -1 --format=%ae origin/main`): lo pone GitHub y debe ser un correo `noreply`.
 
 Límites:
 - No subas si `seguridad` tiene hallazgos graves abiertos o si fallan los tests.
