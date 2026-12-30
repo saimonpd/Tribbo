@@ -42,12 +42,13 @@ Al terminar tendrás todas las claves que pide `.env.example`. Los menús de los
 3. Abre el enlace generado y elige tu servidor de pruebas.
 
 ### 4. Roles y canales
-1. Crea tres roles: uno para quienes administran, otro para los avisos de directos y otro de bienvenida, que el bot dará a la gente nueva.
-2. En **Ajustes del servidor → Roles**, arrastra el rol del bot **por encima** de los roles de avisos y de bienvenida, para que pueda ponerlos y quitarlos, y **por debajo** del rol de administración. Así, aunque alguien robara la clave del bot, no podría hacerse admin.
+1. Crea cuatro roles: administración, moderación (podrá gestionar sorteos desde Discord), avisos de directos y bienvenida, que el bot dará a la gente nueva.
+2. En **Ajustes del servidor → Roles**, arrastra el rol del bot **por encima** de los roles de avisos y de bienvenida, para que pueda ponerlos y quitarlos, y **por debajo** de los de administración y moderación. Así, aunque alguien robara la clave del bot, no podría hacerse admin.
 3. Solo en el canal de directos, da al bot el permiso **Mencionar @everyone, @here y todos los roles**. Así puede avisar al rol sin que cualquiera pueda mencionarlo.
 4. Copia los ID con clic derecho:
    - Servidor → `DISCORD_GUILD_ID`
    - Rol de administración → `DISCORD_ADMIN_ROLE_ID`
+   - Rol de moderación → `DISCORD_MOD_ROLE_ID`
    - Rol de avisos → `DISCORD_STREAM_ALERTS_ROLE_ID`
 
    El rol de bienvenida no va en `.env`: se elegirá desde la web.
