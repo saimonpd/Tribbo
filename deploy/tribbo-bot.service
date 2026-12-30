@@ -1,0 +1,24 @@
+[Unit]
+Description=Tribbo: bot de Discord
+After=network-online.target tribbo-api.service
+Wants=network-online.target tribbo-api.service
+
+[Service]
+User=tribbo
+WorkingDirectory=/opt/tribbo
+ExecStart=/opt/tribbo/.venv/bin/python -m tribbo.bot
+Restart=always
+# Discord da 1000 inicios de sesión al día: ni con reinicios seguidos se llega a ese número.
+RestartSec=120
+# Con la clave o los permisos mal, repetir no arregla nada (CONFIG_ERROR en __main__.py).
+RestartPreventExitStatus=78
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

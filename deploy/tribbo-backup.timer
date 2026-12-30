@@ -1,0 +1,10 @@
+[Unit]
+Description=Tribbo: copia de seguridad diaria
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+# Si la máquina estaba apagada a esa hora, la hace al encender.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

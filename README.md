@@ -2,7 +2,7 @@
 
 Bot de Discord y web para la comunidad de un creador de contenido de Twitch: bienvenida, sorteos, avisos de directos, auditoría y panel de administración.
 
-**Estado:** fase 2 de 8. La web arranca y se puede entrar con Discord; aún no hay bot ni sorteos.
+**Estado:** terminado y pendiente de las [pruebas en Discord](docs/probar-todo.md).
 
 ## Con qué está hecho
 
@@ -26,6 +26,20 @@ Para rellenar `.env`, sigue la [guía de Discord y Twitch](docs/crear-aplicacion
 ```
 
 Abre <http://localhost:8000>. Para comprobar la base de datos, <http://localhost:8000/health> debe mostrar `{"status":"ok","database":"ok"}`.
+
+## Arrancar el bot
+
+Con la web encendida, en otra terminal:
+```bash
+.venv/bin/python -m tribbo.bot --sync
+```
+`--sync` registra los comandos en Discord. Solo hace falta la primera vez y cuando cambien.
+
+Mientras el bot está apagado no se saluda ni se registra a quien entra o sale. La auditoría sí se pone al día al volver.
+
+## Instalarlo en un servidor
+
+Sigue la [guía de puesta en marcha](docs/puesta-en-marcha.md).
 
 ## Fases
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=Tribbo: copia de seguridad de la base de datos
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tribbo
+WorkingDirectory=/opt/tribbo
+ExecStart=/opt/tribbo/.venv/bin/python -m scripts.backup
+# Es el único sitio donde puede escribir.
+ReadWritePaths=/var/backups/tribbo
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=
+UMask=0077

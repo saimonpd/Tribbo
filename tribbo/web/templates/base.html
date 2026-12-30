@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
 </head>
 {% macro link(path, text) -%}
-<li><a href="{{ path }}"{% if request.url.path == path %} aria-current="page"{% endif %}>{{ text }}</a></li>
+<li><a href="{{ path }}"{% if request.url.path == path %} aria-current="page"{% elif path != "/" and request.url.path.startswith(path ~ "/") %} aria-current="true"{% endif %}>{{ text }}</a></li>
 {%- endmacro %}
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip" href="#contenido">Saltar al contenido</a>

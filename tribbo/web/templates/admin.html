@@ -1,6 +1,14 @@
-{% extends "base.html" %}
+{% extends "panel_base.html" %}
 {% block title %}Panel | Tribbo{% endblock %}
-{% block content %}
+{% block panel %}
 <h1>Panel</h1>
-<p>Aquí gestionarás los sorteos y verás la auditoría y los datos del servidor. De momento está en obras.</p>
+<p>Desde aquí se gestiona el servidor. Solo lo veis los admins.</p>
+<ul class="entries">
+  {% for section in sections %}
+  <li>
+    <a href="{{ section.path }}">{{ section.name }}</a>
+    <p>{{ section.description }}</p>
+  </li>
+  {% endfor %}
+</ul>
 {% endblock %}

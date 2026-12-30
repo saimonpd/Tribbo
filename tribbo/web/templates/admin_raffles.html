@@ -1,0 +1,23 @@
+{% extends "panel_base.html" %}
+{% import "_raffle.html" as piece %}
+{% block title %}Sorteos del panel | Tribbo{% endblock %}
+{% block panel %}
+<h1>Sorteos</h1>
+{% if no_channel %}{{ piece.channel_warning() }}{% endif %}
+{% if not raffles %}
+<p>Todavía no hay ningún sorteo. Crea el primero y dale una alegría a la comunidad.</p>
+{% endif %}
+<a class="button" href="/admin/sorteos/nuevo">Crear sorteo</a>
+{% if raffles %}
+<ul class="raffles">
+  {% for raffle in raffles %}
+  <li>
+    <h2><a href="/admin/sorteos/{{ raffle.id }}">{{ raffle.prize }}</a></h2>
+    <p class="state">{{ piece.state(raffle, now) }}</p>
+    <p>Participantes: {{ counts[raffle.id] }}</p>
+    <p>{{ "Acaba" if raffle.status == "open" and raffle.ends_at > now else "Fin previsto" }}: {{ piece.when(raffle.ends_at) }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

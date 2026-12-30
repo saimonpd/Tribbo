@@ -1,0 +1,120 @@
+{% extends "panel_base.html" %}
+{% block title %}Estadísticas | Tribbo{% endblock %}
+
+{% macro people(n) %}{{ number(n) }} {{ "persona" if n == 1 else "personas" }}{% endmacro %}
+
+{% block panel %}
+<h1>Estadísticas</h1>
+<p>Solo hay datos desde que se encendió el bot. Lo que pasara antes no lo sabemos, ni quién entra o sale mientras está apagado.</p>
+<nav class="periods" aria-label="Periodo">
+  <ul class="sections">
+    {% for period in periods %}
+    <li><a href="/admin/estadisticas?dias={{ period }}"{% if period == summary.days %} aria-current="true"{% endif %}>{{ period }} días</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+
+{% set latest = summary.latest %}
+<section class="strip strong" aria-labelledby="miembros">
+  <h2 id="miembros">Miembros</h2>
+  {% if latest %}
+  <p class="say"><strong class="figure">{{ number(latest.members) }}</strong> {{ "persona" if latest.members == 1 else "personas" }} en el servidor, sin contar bots.</p>
+  <p>Último recuento: {{ short_day(latest.day) }}.</p>
+  {% else %}
+  <p class="say">Todavía no hay ningún recuento de estos {{ summary.days }} días.</p>
+  <p>El bot cuenta cada hora. Comprueba que esté encendido y vuelve más tarde.</p>
+  {% endif %}
+
+  {% if chart %}
+  {% set start = summary.history[0] %}
+  <figure class="chart">
+    <figcaption>Del {{ chart.first }} al {{ chart.last }}: de {{ number(start.members) }} a {{ number(latest.members) }}. La escala no empieza en cero.</figcaption>
+    <div class="plot">
+      <ul class="ticks" aria-hidden="true">
+        {% for tick in chart.ticks %}<li>{{ number(tick) }}</li>{% endfor %}
+      </ul>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Gráfica de miembros del {{ chart.first }} al {{ chart.last }}. Los datos están en la tabla de abajo." focusable="false">
+        {% for y in (0, 50, 100) %}<line class="grid" x1="0" y1="{{ y }}" x2="100" y2="{{ y }}" vector-effect="non-scaling-stroke"/>{% endfor %}
+        <polygon class="area" points="{{ chart.area }}"/>
+        <polyline class="line" points="{{ chart.line }}" vector-effect="non-scaling-stroke"/>
+        {% for dot in chart.dots %}<path class="dot" d="{{ dot }}" vector-effect="non-scaling-stroke"/>{% endfor %}
+      </svg>
+      <p class="dates" aria-hidden="true"><span>{{ chart.axis[0] }}</span><span>{{ chart.axis[1] }}</span></p>
+    </div>
+  </figure>
+  {% elif latest %}
+  <p>Con un solo día todavía no se puede dibujar la evolución. Mañana habrá dos puntos que unir.</p>
+  {% endif %}
+
+  {% if summary.history %}
+  <details>
+    <summary>Ver los datos día a día</summary>
+    <table>
+      <caption class="hidden-text">Miembros y personas con avisos cada día</caption>
+      <thead><tr><th scope="col">Día</th><th scope="col">Miembros</th><th scope="col">Con avisos</th></tr></thead>
+      <tbody>
+        {% for day in summary.history|reverse %}
+        <tr><th scope="row">{{ short_day(day.day) }}</th><td>{{ number(day.members) }}</td><td>{{ number(day.alerts) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+</section>
+
+<section class="strip" aria-labelledby="movimiento">
+  <h2 id="movimiento">Entradas y salidas</h2>
+  {% set difference = summary.joins - summary.leaves %}
+  {% if summary.joins or summary.leaves %}
+  <p class="say"><strong class="figure">{% if difference > 0 %}+{% endif %}{{ number(difference) }}</strong> de diferencia en {{ summary.days }} días.</p>
+  <p>Altas: {{ number(summary.joins) }}. Bajas: {{ number(summary.leaves) }}.</p>
+  {% else %}
+  <p class="say">No consta ninguna alta ni baja en estos {{ summary.days }} días.</p>
+  {% endif %}
+</section>
+
+{% set retention = summary.retention %}
+<section class="strip tinted" aria-labelledby="quedan">
+  <h2 id="quedan">Quién se queda</h2>
+  {% if retention.joined %}
+  <p class="say"><strong class="figure">{{ retention.percent }} %</strong> seguía aquí una semana después de entrar.</p>
+  <svg class="share" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <rect class="rest" width="100" height="4"/><rect class="part" width="{{ retention.percent }}" height="4"/>
+  </svg>
+  <p>Seguían {{ number(retention.stayed) }} de {{ people(retention.joined) }}. Miramos a quienes entraron entre hace {{ summary.days + retention_days }} y hace {{ retention_days }} días: de quienes llegaron después aún no se puede saber.</p>
+  {% else %}
+  <p class="say">Aún no hay datos suficientes para saberlo.</p>
+  <p>Hace falta que alguien haya entrado entre hace {{ summary.days + retention_days }} y hace {{ retention_days }} días.</p>
+  {% endif %}
+</section>
+
+<section class="strip" aria-labelledby="participacion">
+  <h2 id="participacion">Sorteos</h2>
+  {% if summary.raffles %}
+  <p class="say"><strong class="figure">{{ number(summary.raffle_people) }}</strong> {{ "persona distinta ha" if summary.raffle_people == 1 else "personas distintas han" }} participado.</p>
+  <p>Sorteos creados en estos {{ summary.days }} días, sin contar los cancelados: {{ number(summary.raffles) }}.</p>
+  {% else %}
+  <p class="say">No hay sorteos creados en estos {{ summary.days }} días.</p>
+  {% endif %}
+</section>
+
+<section class="strip tinted" aria-labelledby="directos">
+  <h2 id="directos">Directos</h2>
+  {% if summary.streams or summary.stream_hours %}
+  <p class="say"><strong class="figure">{{ number(summary.stream_hours) }}</strong> {{ "hora" if summary.stream_hours == 1 else "horas" }} en directo.</p>
+  <p>Directos empezados en estos {{ summary.days }} días: {{ number(summary.streams) }}.</p>
+  {% else %}
+  <p class="say">No consta ningún directo en estos {{ summary.days }} días.</p>
+  {% endif %}
+</section>
+
+<section class="strip" aria-labelledby="avisos">
+  <h2 id="avisos">Avisos de directos</h2>
+  {% if latest %}
+  <p class="say"><strong class="figure">{{ number(latest.alerts) }}</strong> {{ "persona tiene" if latest.alerts == 1 else "personas tienen" }} los avisos activados.</p>
+  <p>Según el recuento del {{ short_day(latest.day) }}.</p>
+  {% else %}
+  <p class="say">Aún no sabemos cuánta gente los tiene activados.</p>
+  {% endif %}
+</section>
+{% endblock %}

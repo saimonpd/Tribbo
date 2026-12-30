@@ -1,0 +1,68 @@
+{% extends "panel_base.html" %}
+{% import "_raffle.html" as piece %}
+{% block title %}{% if failure %}Error: {% elif notice %}{{ notice }}: {% endif %}{{ raffle.prize }} | Tribbo{% endblock %}
+{% block panel %}
+<h1>{{ raffle.prize }}</h1>
+{% if notice %}<p class="notice saved" role="status" tabindex="-1" autofocus>{{ notice }}</p>{% endif %}
+{% if failure %}<p class="notice failed" role="alert" tabindex="-1" autofocus>{{ failure }}</p>{% endif %}
+{% if no_channel and raffle.status == "open" %}{{ piece.channel_warning() }}{% endif %}
+{% if raffle.description %}<p class="description">{{ raffle.description }}</p>{% endif %}
+<p class="state">{{ piece.state(raffle, now) }}</p>
+<p>{{ "Acaba" if raffle.status == "open" and raffle.ends_at > now else "Fin previsto" }}: {{ piece.when(raffle.ends_at) }}</p>
+<p>{{ "Solo para subs" if raffle.subs_only else "Para todo el servidor" }}</p>
+<p>Participantes: {{ entries }}</p>
+<p>Ganadores previstos: {{ raffle.winners }}</p>
+<p>{% if raffle.claim_hours %}Plazo para reclamar: {{ raffle.claim_hours }} {{ "hora" if raffle.claim_hours == 1 else "horas" }}{% else %}Sin plazo para reclamar{% endif %}</p>
+
+{% if raffle.status == "open" %}
+<div class="actions">
+  <a class="button" href="/admin/sorteos/{{ raffle.id }}/sacar">Sacar ganador</a>
+  <a href="/admin/sorteos/{{ raffle.id }}/editar">Editar sorteo</a>
+  <a href="/admin/sorteos/{{ raffle.id }}/cancelar">Cancelar sorteo</a>
+</div>
+{% elif raffle.status == "closed" %}
+<p>El ganador sale solo en cuanto Discord responda. Recarga en un momento.</p>
+<div class="actions">
+  <a href="/admin/sorteos/{{ raffle.id }}/cancelar">Cancelar sorteo</a>
+</div>
+{% elif raffle.status == "drawn" %}
+<h2>Ganadores</h2>
+{% if winners %}
+<ul class="raffles">
+  {% for draw in winners %}
+  <li>
+    <h3>{{ names[draw.member_id] }}</h3>
+    <p>Salió el {{ piece.when(draw.drawn_at) }}</p>
+    {% if draw.claimed_at %}
+    <p class="state">Premio reclamado el {{ piece.when(draw.claimed_at) }}</p>
+    {% elif draw.claim_until and draw.claim_until <= now %}
+    <p class="state">Sin reclamar: el plazo acabó el {{ piece.when(draw.claim_until) }}</p>
+    {% elif draw.claim_until %}
+    <p class="state">Sin reclamar. Tiene hasta el {{ piece.when(draw.claim_until) }}</p>
+    {% elif raffle.claim_hours %}
+    <p class="state">Sin reclamar. Su plazo empieza cuando el bot lo anuncie en Discord</p>
+    {% else %}
+    <p class="state">Sin reclamar</p>
+    {% endif %}
+    <a class="action" href="/admin/sorteos/{{ raffle.id }}/repetir/{{ draw.id }}">Repetir ganador<span class="hidden-text">: {{ names[draw.member_id] }}</span></a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Se quedó sin ganador.</p>
+{% endif %}
+{% endif %}
+
+{% if replaced %}
+<h2>Tiradas sustituidas</h2>
+<ul class="raffles">
+  {% for draw in replaced %}
+  <li>
+    <h3>{{ names[draw.member_id] }}</h3>
+    <p>Salió el {{ piece.when(draw.drawn_at) }}</p>
+    <p class="state">El premio dejó de ser suyo el {{ piece.when(draw.replaced_at) }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

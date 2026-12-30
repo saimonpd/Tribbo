@@ -2,6 +2,35 @@
 
 ## Sin publicar
 
+### Fase 8: comprobación final
+- Guía para probar todo Tribbo en el servidor de pruebas.
+
+### Fase 7: puesta en marcha
+- Guía para instalar Tribbo en una máquina virtual con Ubuntu Server.
+- La web y el bot se encienden solos, con HTTPS en la red local.
+- Copia de seguridad diaria, con 14 días de historial y pasos para recuperarla.
+
+### Fase 6: panel
+- Estadísticas de 7, 30 y 90 días: miembros, altas y bajas, cuánta gente se queda, sorteos, directos y avisos.
+- Registro de auditoría en frases claras, con filtros por acción, origen, persona y fecha.
+
+### Fase 5: directos
+- Aviso en Discord al empezar un directo, con mención solo a quien activó los avisos.
+- Si se corta y vuelve en menos de 30 minutos, no se avisa otra vez.
+- El directo se ve en la portada y en su página. El reproductor de Twitch solo se carga si se pide.
+
+### Fase 4: sorteos
+- `/sorteo crear`, `sacar`, `repetir` y `cancelar` en Discord, para admins y moderadores.
+- Participar y reclamar el premio con un botón. Los sorteos pueden ser solo para subs.
+- El ganador sale solo al acabar el plazo, y el premio pasa a otra persona si no se reclama a tiempo.
+- Gestión completa desde el panel y página pública de sorteos.
+
+### Fase 3: el bot
+- Bienvenida con mensaje y rol. Si entra mucha gente de golpe, un solo saludo para todos.
+- Botón para activar o desactivar los avisos de directos.
+- Registro de las acciones de moderación, sin el contenido de los mensajes.
+- Ajustes en el panel: canales, rol y mensaje de bienvenida.
+
 ### Fase 2: base de datos, API y login
 - Conexión cifrada con Supabase y migraciones que se pueden deshacer.
 - Registro de auditoría, con borrado a los 90 días.

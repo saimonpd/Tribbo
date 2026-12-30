@@ -1,6 +1,7 @@
 """Llamadas a Discord que hace la API: login y consulta de miembros."""
 
 import time
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
@@ -13,12 +14,60 @@ API = "https://discord.com/api/v10"
 UNKNOWN_MEMBER = 10007
 # Quitar un rol en Discord tarda como mucho esto en notarse en la web.
 CACHE_SECONDS = 30
+NAME_CACHE_SECONDS = 60 * 60
 # Espera tras un aviso de límite si Discord no dice cuánto.
 DEFAULT_WAIT_SECONDS = 5
 
 
+# Texto y anuncios.
+TEXT_CHANNELS = {0, 5}
+# Permisos que no debe recibir quien acaba de llegar, por el número de bit de Discord.
+DANGEROUS_BITS = {
+    1: "expulsar",
+    2: "banear",
+    3: "administrador",
+    4: "gestionar canales",
+    5: "gestionar el servidor",
+    7: "ver la auditoría",
+    13: "gestionar mensajes",
+    17: "mencionar a todo el mundo",
+    22: "silenciar en voz",
+    23: "ensordecer en voz",
+    24: "mover en voz",
+    27: "gestionar apodos",
+    28: "gestionar roles",
+    29: "gestionar webhooks",
+    30: "gestionar emojis",
+    33: "gestionar eventos",
+    34: "gestionar hilos",
+    40: "aislar",
+    51: "fijar mensajes",
+}
+DANGEROUS_PERMISSIONS = sum(1 << bit for bit in DANGEROUS_BITS)
+
+
+@dataclass(frozen=True)
+class Channel:
+    id: int
+    name: str
+
+
+@dataclass(frozen=True)
+class Role:
+    id: int
+    name: str
+
+
 class DiscordError(Exception):
     """Discord no responde o rechaza la petición. Nunca incluye claves ni datos."""
+
+
+class RateLimitedError(DiscordError):
+    """Discord pide esperar `seconds` antes de seguir."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("en espera por límite de peticiones")
+        self.seconds = seconds
 
 
 class DiscordClient:
@@ -28,6 +77,7 @@ class DiscordClient:
         # Caducidad y miembro, o None si no está en el servidor.
         self._members: dict[int, tuple[float, Member | None]] = {}
         self._blocked_until = 0.0
+        self._names: dict[int, tuple[float, str | None]] = {}
 
     def authorize_url(self, state: str) -> str:
         query = {
@@ -95,16 +145,71 @@ class DiscordClient:
         self._members[user_id] = (now + CACHE_SECONDS, member)
         return member
 
+    async def get_name(self, user_id: int) -> str | None:
+        """Solo para enseñarlo: se recuerda más que los roles. `None` si no está en el servidor."""
+        now = time.monotonic()
+        cached = self._names.get(user_id)
+        if cached and cached[0] > now:
+            return cached[1]
+        member = await self.get_member(user_id)
+        self._names = {k: v for k, v in self._names.items() if v[0] > now}
+        name = member.name if member else None
+        self._names[user_id] = (now + NAME_CACHE_SECONDS, name)
+        return name
+
+    async def get_channels(self) -> list[Channel]:
+        """Canales de texto y de anuncios, en el orden en que se ven en Discord."""
+        channels = [c for c in await self._get_guild("/channels") if c["type"] in TEXT_CHANNELS]
+        channels.sort(key=lambda c: c["position"])
+        return [Channel(int(c["id"]), c["name"]) for c in channels]
+
+    async def get_assignable_roles(self) -> list[Role]:
+        """Roles que el bot puede dar: por debajo del suyo y sin poderes de gestión.
+
+        Los que ya tienen otro uso quedan fuera aunque el orden en Discord esté mal.
+        """
+        roles = {int(role["id"]): role for role in await self._get_guild("/roles")}
+        bot = await self._get_guild(f"/members/{self._settings.discord_client_id}")
+        top = max((roles[int(i)]["position"] for i in bot["roles"] if int(i) in roles), default=0)
+        excluded = {
+            self._settings.discord_guild_id,  # @everyone
+            self._settings.discord_admin_role_id,
+            self._settings.discord_mod_role_id,
+            self._settings.discord_sub_role_id,
+            self._settings.discord_stream_alerts_role_id,
+        }
+        assignable = [
+            role
+            for id_, role in roles.items()
+            if id_ not in excluded
+            and not role["managed"]
+            and role["position"] < top
+            and not int(role["permissions"]) & DANGEROUS_PERMISSIONS
+        ]
+        assignable.sort(key=lambda role: -role["position"])
+        return [Role(int(role["id"]), role["name"]) for role in assignable]
+
+    async def _get_guild(self, path: str) -> Any:
+        bot_token = self._settings.discord_bot_token.get_secret_value()
+        response = await self._request(
+            "GET",
+            f"/guilds/{self._settings.discord_guild_id}{path}",
+            headers={"Authorization": f"Bot {bot_token}"},
+        )
+        return self._json(response)
+
     async def _request(self, method: str, path: str, **options: Any) -> httpx.Response:
         # Insistir tras un aviso de límite puede acabar con la IP bloqueada, también para el bot.
-        if time.monotonic() < self._blocked_until:
-            raise DiscordError("en espera por límite de peticiones")
+        if (wait := self._blocked_until - time.monotonic()) > 0:
+            raise RateLimitedError(wait)
         try:
             response = await self._http.request(method, f"{API}{path}", **options)
         except httpx.HTTPError as error:
             raise DiscordError(f"sin respuesta ({type(error).__name__})") from None
         if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
-            self._blocked_until = time.monotonic() + self._retry_after(response)
+            wait = self._retry_after(response)
+            self._blocked_until = time.monotonic() + wait
+            raise RateLimitedError(wait)
         return response
 
     @staticmethod
@@ -115,7 +220,7 @@ class DiscordClient:
             return DEFAULT_WAIT_SECONDS
 
     @staticmethod
-    def _json(response: httpx.Response) -> dict[str, Any]:
+    def _json(response: httpx.Response) -> Any:
         if not response.is_success:
             raise DiscordError(f"respuesta {response.status_code}")
         return response.json()
