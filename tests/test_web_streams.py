@@ -174,3 +174,13 @@ async def test_home_no_longer_talks_about_the_future(web):
     page = (await web.get("/")).text
     for old in ("preparando", "podrás", "Podrás", "muy pronto"):
         assert old not in page
+
+
+@pytest.mark.parametrize(
+    ("site", "loaded"), [("same-origin", 1), ("cross-site", 0), ("none", 0), ("same-site", 0)]
+)
+async def test_links_from_outside_do_not_load_twitch(web, start, site, loaded):
+    await start()
+    page = (await web.get("/directos?ver=1", headers={"Sec-Fetch-Site": site})).text
+    assert len(iframes(page)) == loaded
+    assert (ASK in page) == (not loaded)

@@ -58,7 +58,10 @@ async def show_live(request: Request, name: str, member: Member | None, ver: str
         member,
         stream=await live_stream(request),
         player=player_url(request),
-        watching=ver == "1",
+        # Solo si ha pulsado en nuestra página: un enlace de fuera cargaría las cookies de Twitch.
+        # Los navegadores antiguos no mandan esta cabecera.
+        watching=ver == "1"
+        and request.headers.get("sec-fetch-site", "same-origin") == "same-origin",
     )
 
 

@@ -189,5 +189,7 @@ class Stream(Base):
     last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # Vacío mientras sigue en marcha.
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
-    # Vacío si es la continuación de uno que se cortó: no se avisa dos veces.
+    # Es la continuación de uno que se cortó hace poco: ni se avisa ni cuenta como otro.
+    is_resumed: Mapped[bool] = mapped_column(default=False)
+    # Vacío si no se avisó: por ser continuación o por enterarnos demasiado tarde.
     announced_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
