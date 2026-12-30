@@ -1,0 +1,73 @@
+{% extends "panel_base.html" %}
+{% import "_form.html" as form %}
+{% block title %}{% if errors %}Error en los filtros: {% endif %}Auditoría | Tribbo{% endblock %}
+{% set labels = {"tipo": "Tipo", "origen": "Desde dónde", "persona": "Persona", "desde": "Desde", "hasta": "Hasta"} %}
+
+{% macro choice(name, label, help, empty, options, value) %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  {{ form.messages(name, help, "", errors[name]) }}
+  <select id="{{ name }}" name="{{ name }}" {{ form.described(name, "", errors[name]) }}>
+    <option value="">{{ empty }}</option>
+    {% for key, text in options.items() %}
+    <option value="{{ key }}"{% if key == value %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% block panel %}
+<h1>Auditoría</h1>
+<p>Lo que se ha hecho en el servidor y en la web, de lo más reciente a lo más antiguo. Se guarda 90 días.</p>
+
+{% if errors %}
+<div class="notice failed" role="alert" tabindex="-1" autofocus>
+  <h2>Hay filtros que no hemos podido usar</h2>
+  <ul>
+    {% for name, error in errors.items() %}<li><a href="#{{ name }}">{{ labels[name] }}: {{ error }}</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form class="form filters" method="get" action="/admin/auditoria">
+  <div class="fields">
+    {{ choice("tipo", "Tipo", "Qué clase de cosa.", "Todo", types, written.tipo) }}
+    {{ choice("origen", "Desde dónde", "Dónde se hizo.", "Cualquier sitio", sources, written.origen) }}
+    {{ form.input_field("persona", "Persona (ID de Discord)", "Lo que hizo o lo que le pasó.", written.persona, errors.persona, inputmode="numeric") }}
+    {{ form.input_field("desde", "Desde", "Incluye ese día.", written.desde, errors.desde, type="date") }}
+    {{ form.input_field("hasta", "Hasta", "Incluye ese día.", written.hasta, errors.hasta, type="date") }}
+  </div>
+  <details>
+    <summary>Cómo copiar el ID de una persona</summary>
+    <p>En Discord, abre Ajustes de usuario, entra en Avanzado y activa el Modo desarrollador. Después haz clic derecho sobre la persona (en el móvil, abre su perfil y toca los tres puntos) y elige «Copiar ID de usuario».</p>
+  </details>
+  <p class="actions">
+    <button class="button" type="submit">Filtrar</button>
+    {% if filtered or errors %}<a href="/admin/auditoria">Quitar filtros</a>{% endif %}
+  </p>
+</form>
+
+{% if newest %}<p class="actions"><a href="{{ newest }}">Volver a lo más reciente</a></p>{% endif %}
+
+{% for day, lines in days %}
+<section class="log">
+  <h2>{{ long_day(day) }}</h2>
+  <ol>
+    {% for line in lines %}
+    <li>
+      <time datetime="{{ line.moment | iso }}">{{ line.moment.strftime("%H:%M") }}</time>
+      <div>
+        <p class="what">{{ line.text }}</p>
+        {% for extra in line.extras %}<p>{{ extra }}</p>{% endfor %}
+        <p class="from">{{ line.source }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% else %}
+<p>{% if filtered %}No hay nada con esos filtros. Prueba a quitar alguno.{% elif newest %}No hay nada más antiguo.{% else %}Todavía no hay nada apuntado. Aparecerá aquí en cuanto pase algo.{% endif %}</p>
+{% endfor %}
+
+{% if older %}<p class="actions"><a href="{{ older }}">Ver más antiguas</a></p>{% endif %}
+{% endblock %}

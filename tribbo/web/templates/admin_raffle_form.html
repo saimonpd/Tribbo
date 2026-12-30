@@ -1,0 +1,30 @@
+{% extends "panel_base.html" %}
+{% import "_form.html" as form %}
+{% import "_raffle.html" as piece %}
+{% set heading = "Editar sorteo" if raffle_id else "Crear sorteo" %}
+{% block title %}{% if errors or failure %}Error: {% endif %}{{ heading }}{% if raffle_id and form_values.prize %}: {{ form_values.prize }}{% endif %} | Tribbo{% endblock %}
+{% block panel %}
+<h1>{{ heading }}</h1>
+{% if no_channel %}{{ piece.channel_warning() }}{% endif %}
+{% if errors %}{{ form.error_summary(errors, labels) }}{% endif %}
+{% if failure %}<p class="notice failed" role="alert" tabindex="-1" autofocus>{{ failure }}</p>{% endif %}
+{% if raffle_id %}
+<p>Al guardar, el mensaje de Discord se actualiza y quien ya participa sigue dentro. Si lo pones solo para subs, quien no lo sea no podrá ganar.</p>
+{% endif %}
+<form class="form" method="post" action="/admin/sorteos/{{ raffle_id ~ "/editar" if raffle_id else "nuevo" }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend class="hidden-text">Datos del sorteo</legend>
+    {{ form.input_field("prize", labels.prize, "Lo que se lleva quien gane. Máximo " ~ max_prize ~ " caracteres.", form_values.prize, errors.prize) }}
+    {{ form.textarea_field("description", labels.description ~ " (opcional)", "Condiciones o detalles. Máximo " ~ max_description ~ " caracteres.", form_values.description, errors.description) }}
+    {{ form.input_field("ends_at", labels.ends_at, "Hora de la España peninsular. Entre 1 minuto y 60 días desde ahora.", form_values.ends_at, errors.ends_at, type="datetime-local") }}
+    {{ form.checkbox_field("subs_only", "Solo para subs", "Si no la marcas, participa todo el servidor.", form_values.subs_only) }}
+    {{ form.input_field("winners", labels.winners, "Entre 1 y 10.", form_values.winners, errors.winners, inputmode="numeric") }}
+    {{ form.input_field("claim_hours", labels.claim_hours ~ " (opcional)", "Entre 1 y 168. Si nadie reclama a tiempo, el premio pasa a otra persona. Déjalo vacío para no poner plazo.", form_values.claim_hours, errors.claim_hours, inputmode="numeric") }}
+  </fieldset>
+  <div class="actions">
+    <button class="button" type="submit">{{ "Guardar cambios" if raffle_id else "Crear sorteo" }}</button>
+    <a href="{{ "/admin/sorteos/" ~ raffle_id if raffle_id else "/admin/sorteos" }}">{{ "Volver al sorteo" if raffle_id else "Volver a los sorteos" }}</a>
+  </div>
+</form>
+{% endblock %}

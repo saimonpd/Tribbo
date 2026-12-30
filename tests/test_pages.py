@@ -45,3 +45,8 @@ async def test_only_admins_see_the_panel_in_the_menu(web, fake, roles, visible):
     await log_in(web)
     for path in PUBLIC_PAGES:
         assert ("/admin" in links((await web.get(path)).text, "header")) == visible
+
+
+@pytest.fixture(autouse=True)
+def database(web, sessions):
+    web._transport.app.state.sessions = sessions

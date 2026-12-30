@@ -5,7 +5,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from tribbo.core import audit
+from tribbo.core import audit, bot_tasks, member_events, raffles
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +17,11 @@ async def run_daily(sessions: async_sessionmaker[AsyncSession]) -> None:
     while True:
         try:
             async with sessions.begin() as session:
-                deleted = await audit.delete_expired(session)
-            logger.info("Auditoría: %s entradas caducadas borradas", deleted)
+                entries = await audit.delete_expired(session)
+                events = await member_events.delete_expired(session)
+                await bot_tasks.delete_expired(session)
+                await raffles.delete_expired(session)
+            logger.info("Limpieza: %s de auditoría y %s de entradas y salidas", entries, events)
         except Exception as error:  # solo el tipo: el mensaje puede llevar datos privados
-            logger.error("No se ha podido limpiar la auditoría (%s)", type(error).__name__)
+            logger.error("No se ha podido hacer la limpieza diaria (%s)", type(error).__name__)
         await asyncio.sleep(DAY)

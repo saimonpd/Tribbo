@@ -132,6 +132,162 @@ main h2 { margin-top: 1rem; }
 }
 .skip:not(:focus) { clip-path: inset(50%); }
 
+/* Panel */
+
+.sections { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.subnav { align-self: stretch; border-bottom: 2px solid var(--color-700); }
+.subnav a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 600; text-decoration: none; }
+.subnav a:hover { text-decoration: underline; }
+.subnav a[aria-current] { box-shadow: inset 0 -4px 0 var(--color-950); font-weight: 800; }
+
+.entries { width: 100%; max-width: 40rem; margin: 0; padding: 0; list-style: none; }
+.entries li { padding-block: 1.25rem; border-bottom: 2px solid var(--color-200); }
+.entries a { display: inline-block; min-height: 2.75rem; font-size: 1.75rem; font-weight: 700; }
+
+/* Formularios */
+
+.form { display: flex; flex-direction: column; align-items: flex-start; gap: 2.5rem; width: 100%; max-width: 40rem; }
+.form fieldset { display: flex; flex-direction: column; gap: 1.5rem; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; }
+.form legend { margin-bottom: 1rem; padding: 0; }
+
+.field { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; min-width: 0; }
+.field label { font-weight: 700; }
+.field .help { font-size: 1.0625rem; }
+
+.field select, .field textarea, .field input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  border: 2px solid var(--color-700);
+  border-radius: 10px;
+  background-color: var(--color-50);
+  color: inherit;
+  font: inherit;
+}
+.field textarea { min-height: 9rem; resize: vertical; }
+/* La flecha va en un archivo porque la CSP no admite imágenes en línea. */
+.field select {
+  appearance: none;
+  padding-right: 2.75rem;
+  background-image: url("chevron.svg");
+  background-position: right 0.8rem center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+.field [aria-invalid="true"] { border: 4px solid var(--color-950); }
+
+.error, .warning { padding-left: 0.75rem; border-left: 6px solid var(--color-950); font-weight: 700; }
+.warning { border-color: var(--color-700); font-weight: 600; }
+
+.notice { width: 100%; max-width: 40rem; padding: 1rem 1.25rem; border-radius: 10px; }
+.notice.saved { background: var(--color-950); color: var(--color-50); font-weight: 700; }
+.notice.failed { border: 3px solid var(--color-950); background: var(--color-100); }
+.notice.failed h2 { margin: 0 0 0.5rem; font-size: 1.375rem; }
+.notice.failed ul { margin: 0; padding-left: 1.25rem; }
+.notice.failed li a { display: inline-block; vertical-align: top; padding-block: 0.6rem; }
+
+button.button { min-height: 3rem; border: 0; font-family: inherit; line-height: 1.5; cursor: pointer; }
+
+/* Sorteos */
+
+.raffles { width: 100%; max-width: 40rem; margin: 0; padding: 0; list-style: none; }
+.raffles > li { display: flex; flex-direction: column; gap: 0.35rem; padding-block: 1.25rem; border-bottom: 2px solid var(--color-200); }
+.raffles h2, .raffles h3 { font-size: 1.5rem; overflow-wrap: anywhere; }
+main .raffles h2 { margin-top: 0; }
+.raffles h2 a { display: inline-block; min-height: 2.75rem; }
+.description { white-space: pre-line; }
+.state { font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin: 0; }
+.actions a:not(.button), .raffles a.action { display: inline-block; min-height: 2.75rem; padding-block: 0.6rem; font-weight: 600; }
+.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.field label.check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.field label.check input { width: 1.5rem; min-height: 1.5rem; height: 1.5rem; margin: 0; flex-shrink: 0; accent-color: var(--color-950); }
+
+/* Estadísticas: una franja por pregunta, con la respuesta escrita en grande */
+
+.periods a { display: flex; align-items: center; min-height: 2.75rem; padding-inline: 0.25rem; font-weight: 600; }
+.periods a[aria-current] { box-shadow: inset 0 -4px 0 var(--color-950); font-weight: 800; text-decoration: none; }
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  align-self: stretch;
+  margin-inline: calc(-1 * var(--margin));
+  padding: 2rem var(--margin);
+  border-top: 2px solid var(--color-200);
+}
+main .strip h2 { margin: 0; font-size: 1.375rem; }
+/* Las franjas van pegadas, sin el hueco del resto de la página. */
+.strip + .strip { margin-top: -1.5rem; }
+.strip.strong { background: var(--color-200); border-top: 0; }
+.strip.tinted { background: var(--color-100); }
+.say { max-width: 24ch; font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); font-weight: 600; line-height: 1.2; }
+.figure { display: block; font-size: clamp(3.5rem, 2rem + 7vw, 6.5rem); font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+
+.chart { width: 100%; max-width: 48rem; margin: 1rem 0 0; }
+.chart figcaption { margin-bottom: 1rem; }
+.plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.5rem 0.75rem; font-size: 1rem; }
+/* Cada número queda a la altura de su raya. */
+.ticks { display: flex; flex-direction: column; justify-content: space-between; margin: -0.75em 0; padding: 0; list-style: none; line-height: 1.5; text-align: right; font-variant-numeric: tabular-nums; }
+.plot svg { width: 100%; height: 14rem; overflow: visible; }
+.plot .grid { stroke: var(--color-700); stroke-width: 1; }
+.plot .area { fill: var(--color-400); }
+.plot .line { fill: none; stroke: var(--color-950); stroke-width: 3; stroke-linejoin: round; }
+.plot .dot { stroke: var(--color-950); stroke-width: 9; stroke-linecap: round; }
+.dates { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; max-width: none; }
+
+/* El borde deja ver dónde estaría el 100 %. */
+.share { width: 100%; max-width: 40rem; height: 1.5rem; border: 2px solid var(--color-700); }
+.share .rest { fill: var(--color-50); }
+.share .part { fill: var(--color-950); }
+
+summary { min-height: 2.75rem; padding-block: 0.6rem; font-weight: 600; cursor: pointer; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.35rem 0.5rem; border-bottom: 2px solid var(--color-700); text-align: right; }
+th:first-child { text-align: left; font-weight: 600; }
+
+/* Auditoría: un diario, con la hora al margen */
+
+.form.filters { gap: 1rem; max-width: 56rem; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1.25rem; align-items: end; width: 100%; }
+.log { width: 100%; max-width: 48rem; }
+main .log h2 { padding-bottom: 0.5rem; border-bottom: 2px solid var(--color-950); font-size: 1.375rem; }
+.log ol { margin: 0; padding: 0; list-style: none; }
+.log li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.75rem; padding-block: 1rem; border-bottom: 2px solid var(--color-200); }
+.log time { font-weight: 800; font-variant-numeric: tabular-nums; }
+.log p { max-width: 60ch; font-size: 1.0625rem; white-space: pre-line; }
+.log .what { font-size: 1.1875rem; font-weight: 600; }
+.log .from { color: var(--color-800); }
+
+/* Directo */
+
+.watch { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; width: 100%; max-width: 56rem; scroll-margin-top: 1rem; }
+.ask { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+/* Twitch pide 400×300 como mínimo. */
+.player { width: 100%; height: clamp(300px, 50vw, 31.5rem); background: var(--color-950); }
+.player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.watch .narrow-only { display: none; }
+/* En pantallas pequeñas, sin los márgenes, para que llegue a los 400 px. */
+@media (max-width: 30rem) {
+  .player { width: calc(100% + 2 * var(--margin)); margin-inline: calc(-1 * var(--margin)); }
+}
+@media (max-width: 399.98px) {
+  .watch .player, .watch .player-only { display: none; }
+  .watch .narrow-only { display: inline-block; }
+}
+
+/* Franja de la portada mientras hay directo */
+
+.live { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; padding: 2rem var(--margin); background: var(--color-950); color: var(--color-50); }
+.home main .live h2 { margin: 0; font-size: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.live-title { max-width: 60ch; font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+.live :focus-visible { outline-color: var(--color-50); }
+.live .button { background: var(--color-500); color: var(--color-950); }
+.live .button:hover { background: var(--color-300); }
+.live .player { outline: 2px solid var(--color-700); }
+
 /* El nombre */
 
 .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
@@ -170,18 +326,20 @@ main h2 { margin-top: 1rem; }
   gap: 0.75rem 3rem;
   padding: 2.5rem var(--margin);
 }
-.band h3 { font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); letter-spacing: -0.02em; }
+.band h2, .band h3 { font-size: clamp(2.25rem, 1.5rem + 3vw, 4rem); letter-spacing: -0.02em; }
 .band p { font-size: 1.375rem; line-height: 1.4; }
-.band:nth-of-type(1) { background: var(--color-300); }
-.band:nth-of-type(2) { background: var(--color-200); }
-.band:nth-of-type(3) { flex: 1; align-content: start; padding-bottom: 11rem; background: var(--color-100); }
+.home main .band h2 { margin: 0; }
+.now .button { margin-top: 1.25rem; }
+.coming .band:nth-of-type(1) { background: var(--color-200); }
+.coming .button { margin-top: 1.25rem; }
+.coming .band:nth-of-type(2) { flex: 1; align-content: start; padding-bottom: 11rem; background: var(--color-100); }
 
 @media (max-width: 45rem) {
   .band { grid-template-columns: 1fr; }
   /* El menú de admin cabe en una línea desde 320 px. */
   .menu, .home .menu { margin-left: -0.45rem; }
   .menu ul { gap: 0; }
-  .menu a { padding-inline: 0.45rem; font-size: 1.0625rem; }
+  .menu a { padding: 0.6rem 0.45rem; font-size: 1.0625rem; }
 }
 
 /* Pie: los ojos de las bes asoman por encima */
@@ -213,9 +371,20 @@ main h2 { margin-top: 1rem; }
 @media (forced-colors: active) {
   .eye { fill: Canvas; }
   .peek { display: none; }
-  .menu a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+  .menu a[aria-current], .subnav a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+  .plot .line, .plot .dot, .plot .grid { stroke: CanvasText; }
+  .plot .area { fill: none; }
+  .share .rest { fill: Canvas; stroke: CanvasText; }
+  .share .part { fill: CanvasText; }
+  .periods a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
+  .field select { appearance: auto; padding-right: 0.8rem; background-image: none; }
+  button.button, .notice.saved { border: 2px solid; }
+  .live { border-bottom: 2px solid; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pupil { transition: none; }
 }
+
+/* Al saltar desde el resumen de errores, que se vean también la etiqueta y la ayuda. */
+.field select, .field textarea, .field input { scroll-margin-top: 10rem; }

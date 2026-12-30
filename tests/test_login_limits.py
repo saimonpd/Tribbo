@@ -237,7 +237,11 @@ async def test_the_files_the_page_asks_for_are_served(web):
         assert response.headers["x-content-type-options"] == "nosniff"
 
 
-async def test_the_real_startup_leaves_login_ready(settings):
+async def test_the_real_startup_leaves_login_ready(settings, monkeypatch):
+    async def no_twitch(*_):
+        """Los tests no salen a la red."""
+
+    monkeypatch.setattr("tribbo.api.app.watch", no_twitch)
     app = create_app(settings)
     async with (
         app.router.lifespan_context(app),
