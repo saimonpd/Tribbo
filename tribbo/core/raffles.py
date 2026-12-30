@@ -52,7 +52,8 @@ class RaffleData:
             raise RaffleError("Puede haber entre 1 y 10 ganadores.")
         if self.claim_hours is not None and not 1 <= self.claim_hours <= 168:
             raise RaffleError("El plazo para reclamar va de 1 a 168 horas.")
-        if not MIN_DURATION <= self.ends_at - now <= MAX_DURATION:
+        # Un minuto de margen: «60 días» no debe fallar por lo que tarda la petición.
+        if not MIN_DURATION <= self.ends_at - now <= MAX_DURATION + timedelta(minutes=1):
             raise RaffleError("El sorteo debe durar entre 1 minuto y 60 días.")
         return vars(self) | {"prize": prize, "description": description}
 
@@ -149,6 +150,14 @@ async def close(
     _require_open(raffle)
     raffle.status = "closed"
     _record(session, "raffle.close", raffle, actor_id, source)
+    bot_tasks.add(session, "raffle.refresh", raffle_id=raffle.id)
+
+
+async def publish_unfinished(session: AsyncSession) -> None:
+    """Al elegir canal, los sorteos creados sin él también tienen que salir."""
+    query = select(Raffle.id).where(Raffle.status.in_(("open", "closed")))
+    for raffle_id in await session.scalars(query):
+        bot_tasks.add(session, "raffle.refresh", raffle_id=raffle_id)
 
 
 async def candidates(session: AsyncSession, raffle_id: int) -> list[int]:

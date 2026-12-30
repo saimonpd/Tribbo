@@ -15,6 +15,8 @@ from tribbo.core.config import Settings
 from tribbo.core.raffles import JoinResult
 
 SETTINGS_SECONDS = 30
+# Cuánto se recuerda que la API no responde. Menos que la primera espera de `retry`.
+FAILED_SECONDS = 1
 RETRY_WAITS = (2, 10, 60)
 # Sin permiso y «no se puede hacer»: la API explica el motivo en `detail`.
 EXPLAINED = {httpx.codes.FORBIDDEN, httpx.codes.CONFLICT}
@@ -71,6 +73,7 @@ class ApiClient:
         self._http = http
         self._settings: ServerSettings | None = None
         self._settings_expire = 0.0
+        self._settings_failed_until = 0.0
         self._settings_lock = asyncio.Lock()
 
     async def get_settings(self, *, fresh: bool = False) -> ServerSettings:
@@ -80,11 +83,15 @@ class ApiClient:
         Solo lanza `ApiError` si aún no se han podido leer ninguna vez.
         """
         async with self._settings_lock:  # si entran 50 personas a la vez, una sola petición
+            if self._settings is None and time.monotonic() < self._settings_failed_until:
+                # Sin esto, cada persona en la cola esperaría su propio intento de 10 segundos.
+                raise ApiError("aún no se han podido leer los ajustes")
             if fresh or self._settings is None or time.monotonic() >= self._settings_expire:
                 try:
                     self._settings = await self._read_settings()
                 except ApiError:
                     if self._settings is None:
+                        self._settings_failed_until = time.monotonic() + FAILED_SECONDS
                         raise
                 # También tras un fallo: con la API caída no hay que esperarla en cada entrada.
                 self._settings_expire = time.monotonic() + SETTINGS_SECONDS

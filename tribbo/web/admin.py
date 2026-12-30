@@ -1,5 +1,6 @@
 """Panel de admins: la entrada y los ajustes del servidor."""
 
+import asyncio
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -135,8 +136,9 @@ async def save_settings(
 
 async def discord_options(discord: Discord) -> dict[str, dict[str, str]]:
     """Lo que se puede elegir en cada lista, según Discord ahora mismo."""
-    channels = {str(c.id): f"#{c.name}" for c in await discord.get_channels()}
-    roles = {str(r.id): r.name for r in await discord.get_assignable_roles()}
+    found = await asyncio.gather(discord.get_channels(), discord.get_assignable_roles())
+    channels = {str(channel.id): f"#{channel.name}" for channel in found[0]}
+    roles = {str(role.id): role.name for role in found[1]}
     return {spec.name: roles if spec.is_role else channels for spec in SELECTS}
 
 
@@ -192,7 +194,8 @@ def settings_page(
             help=spec.help,
             empty=spec.empty,
             options=options[spec.name],
-            value=values[spec.name],
+            # Si lo enviado no vale, se vuelve a lo guardado: reenviar no debe apagar nada.
+            value=values[spec.name] if spec.name not in errors else saved[spec.name],
             error=errors.get(spec.name, ""),
             missing=missing,
         )

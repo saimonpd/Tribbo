@@ -29,6 +29,7 @@ from tribbo.web.rendering import FOLDER, PageError, show_page_error
 
 logger = logging.getLogger(__name__)
 
+MAX_BODY = 100_000
 SECURITY_HEADERS = {
     # Solo se carga lo que sirve la propia web, y nadie puede incrustarla en otra.
     "Content-Security-Policy": (
@@ -51,6 +52,16 @@ async def health(request: Request, response: Response) -> dict[str, str]:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {"status": "error", "database": "error"}
     return {"status": "ok", "database": "ok"}
+
+
+async def limit_body(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Rechaza cuerpos enormes antes de leerlos: se cargan en memoria sin mirar quién los manda."""
+    size = request.headers.get("content-length", "0")
+    if "transfer-encoding" in request.headers or not size.isdecimal() or int(size) > MAX_BODY:
+        return Response(status_code=status.HTTP_413_CONTENT_TOO_LARGE)
+    return await call_next(request)
 
 
 async def add_security_headers(
@@ -141,6 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=settings.discord_redirect_uri.startswith("https://"),
     )
+    app.middleware("http")(limit_body)
     app.middleware("http")(add_security_headers)
     app.add_exception_handler(404, show_not_found)
     app.add_exception_handler(405, show_not_found)

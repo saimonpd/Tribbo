@@ -18,7 +18,7 @@ def add(session: AsyncSession, kind: str, **payload: Any) -> None:
 
 
 async def pending(
-    session: AsyncSession, *, limit: int = 20, now: datetime | None = None
+    session: AsyncSession, *, limit: int = 100, now: datetime | None = None
 ) -> list[BotTask]:
     since = (now or datetime.now(UTC)) - EXPIRES
     query = (

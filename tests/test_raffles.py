@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from tribbo.api.discord import DiscordError
 from tribbo.api.raffles import RaffleService
-from tribbo.core import raffles
+from tribbo.core import bot_tasks, raffles, server_settings
 from tribbo.core.members import Member
 from tribbo.core.models import AuditEntry, BotTask, Raffle
 from tribbo.core.raffles import JoinResult, RaffleData, RaffleError
@@ -259,3 +259,23 @@ async def test_old_raffles_are_deleted_with_their_people(new_raffle, service, se
         assert [r.id for r in await raffles.recent(session)] == [recent]
         assert await raffles.count_entries(session, [old, recent]) == {old: 0, recent: 1}
         assert await raffles.draws(session, old) == []
+
+
+async def test_sixty_days_is_allowed(new_raffle):
+    await new_raffle(ends_at=datetime.now(UTC) + timedelta(days=60, seconds=1))
+
+
+async def test_choosing_a_channel_publishes_unfinished_raffles(new_raffle, sessions):
+    raffle_id, cancelled = await new_raffle(), await new_raffle()
+    async with sessions.begin() as session:
+        await raffles.cancel(session, cancelled, actor_id=ACTOR, source="web")
+        for task in await bot_tasks.pending(session):
+            await bot_tasks.finish(session, task.id)
+    changes = server_settings.Changes(
+        None, None, "Hola", raffles_channel_id=9, streams_channel_id=None
+    )
+    async with sessions.begin() as session:
+        await server_settings.update(session, changes, actor_id=ACTOR)
+    async with sessions() as session:
+        tasks = await bot_tasks.pending(session)
+    assert [(t.kind, t.payload) for t in tasks] == [("raffle.refresh", {"raffle_id": raffle_id})]

@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     Text,
     TypeDecorator,
+    UniqueConstraint,
     func,
     text,
 )
@@ -85,7 +86,7 @@ class MemberEvent(Base):
     __tablename__ = "member_events"
     __table_args__ = (
         CheckConstraint("kind in ('join', 'leave')", name="kind"),
-        Index(None, "member_id", "occurred_at"),
+        UniqueConstraint("member_id", "kind", "occurred_at"),
     )
 
     id: Mapped[int] = mapped_column(BigId, Identity(always=True), primary_key=True)
