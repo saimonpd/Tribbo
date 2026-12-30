@@ -1,0 +1,14 @@
+---
+paths:
+  - "tribbo/core/**"
+  - "tribbo/api/**"
+  - "migrations/**"
+---
+# Base de datos
+- Solo la API abre sesiones de base de datos.
+- Todo cambio de esquema es una migración de Alembic reversible. Nunca desde el panel ni el MCP.
+- Cada tabla nueva activa RLS sin políticas en su migración: así la API pública de Supabase no enseña nada.
+- Los IDs de Discord van en `BigInteger`; en JSON y HTML, como texto.
+- Las reglas de unicidad (una participación por persona, un aviso por directo) son restricciones de la base de datos, no solo comprobaciones en código.
+- Plan gratis: 500 MB y sin copias automáticas. Evita guardar datos que no se usen.
+- La auditoría se borra a los 90 días.
