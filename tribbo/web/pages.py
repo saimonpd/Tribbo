@@ -34,7 +34,7 @@ async def live_stream(request: Request) -> Stream | None:
     """El directo en marcha. Es un añadido: ningún fallo al leerlo debe tirar la página."""
     try:
         async with asyncio.timeout(LIVE_SECONDS), request.app.state.sessions() as session:
-            return await stream_rules.current(session)
+            return await stream_rules.live_now(session, datetime.now(UTC))
     except Exception as error:  # solo el tipo: el mensaje puede llevar datos de la conexión
         logger.error("No se sabe si hay directo (%s)", type(error).__name__)
         return None

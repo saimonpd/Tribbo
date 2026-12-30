@@ -37,7 +37,7 @@ def start(sessions):
                     title=title,
                     game=game,
                     started_at=moment,
-                    last_seen_at=moment,
+                    last_seen_at=datetime.now(UTC),
                     ended_at=moment if ended else None,
                 )
             )
