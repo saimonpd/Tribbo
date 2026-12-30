@@ -5,20 +5,23 @@ comandos ofuscados a propósito.
 """
 
 import json
+import os
 import re
 import shlex
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 Decision = tuple[str, str]
 
 SECRET: Decision = ("deny", "El archivo .env tiene claves: lo gestiona la persona, no Claude.")
-RECURSIVE_GREP: Decision = (
+RECURSIVE_SEARCH: Decision = (
     "deny",
     "Esta búsqueda también leería .env. Usa `git grep --untracked` o indica una subcarpeta.",
 )
+FORCED_ADD: Decision = ("deny", "`git add -f` podría incluir .env: añade los archivos por nombre.")
 GLOBAL_INSTALL: Decision = (
     "deny",
     "Nada de instalaciones globales: usa .venv/bin/pip y requirements.txt.",
@@ -26,20 +29,39 @@ GLOBAL_INSTALL: Decision = (
 FORCE_PUSH: Decision = ("deny", "Push forzado bloqueado: puede borrar historial en GitHub.")
 PUSH_TO_MAIN: Decision = ("ask", "Este push va directo a main. ¿Lo apruebas?")
 
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n.*?^\s*\2\s*$", re.S | re.M)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.S | re.M)
 SUBSTITUTION = re.compile(r"\$\(([^()]*)\)")
+BACKTICKS = re.compile(r"`([^`]*)`")
 ASSIGNMENT = re.compile(r"^\w+=")
-SECRET_IN_CODE = re.compile(r"(?<![\w.])\.env(?![\w.])", re.I)
+# Un nombre de archivo entre comillas dentro de código, no una mención en un texto.
+SECRET_IN_CODE = re.compile(r"['\"/]\.env['\"]", re.I)
 
 KEYWORDS = {"if", "then", "else", "elif", "while", "until", "do", "!", "{"}
-WRAPPERS = {"sudo", "command", "exec", "time", "nohup", "env", "timeout", "xargs"}
+# Programas que lanzan otro, con sus opciones que llevan un valor aparte.
+WRAPPERS = {
+    "sudo": {"-u", "-g"},
+    "env": {"-u"},
+    "timeout": {"-s", "-k"},
+    "xargs": {"-I", "-n", "-P", "-L", "-d"},
+    "command": set(),
+    "exec": set(),
+    "time": set(),
+    "nohup": set(),
+}
 SHELLS = {"bash", "sh", "zsh"}
 SYSTEM_MANAGERS = {"brew", "apt", "apt-get", "port", "pipx", "gem", "cargo"}
 JS_MANAGERS = {"npm", "pnpm", "yarn", "bun"}
 INSTALL_VERBS = {"install", "i", "add", "upgrade", "update", "reinstall"}
+GREP_VALUES = {"-A", "-B", "-C", "-m", "--context", "--max-count"}
 # Nombran archivos sin enseñar su contenido.
-HARMLESS = {"ls", "test", "[", "[[", "echo", "printf", "stat"}
+HARMLESS = {"ls", "test", "[", "[[", "echo", "printf", "stat", "chmod"}
 HARMLESS_GIT = {"check-ignore", "status", "ls-files", "log", "commit"}
+
+
+@dataclass
+class Command:
+    words: list[str] = field(default_factory=list)
+    redirects: list[str] = field(default_factory=list)
 
 
 # --- Lectura de la línea de shell ---
@@ -71,33 +93,42 @@ def flatten(text: str) -> str:
     return "".join(out)
 
 
-def split_commands(command: str) -> list[list[str]]:
-    """Separa una línea de shell en comandos, sin el cuerpo de los heredoc."""
-    text = flatten(HEREDOC.sub(r"\3\n", command).replace("\\\n", " "))
+def split_commands(text: str) -> list[Command]:
+    """Separa una línea de shell en comandos y aparta los archivos de las redirecciones."""
+    text = flatten(text.replace("\\\n", " "))
     lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = ""
     try:
         tokens = list(lexer)
     except ValueError:  # comillas sin cerrar
-        tokens = re.sub(r"([;&|()]+)", r" \1 ", text).split()
+        tokens = re.sub(r"([;&|()<>]+)", r" \1 ", text).split()
 
-    commands: list[list[str]] = [[]]
+    commands = [Command()]
+    is_target = False
     for token in tokens:
-        if token and set(token) <= set("();&|"):
-            commands.append([])
+        current = commands[-1]
+        if token and set(token) <= set("();&|<>"):
+            is_target = bool(set(token) & set("<>")) and not set(token) & set("()")
+            if not is_target:
+                commands.append(Command())
+            elif current.words and current.words[-1].isdigit():
+                current.words.pop()  # el 2 de `2>&1`
+        elif is_target:
+            current.redirects.append(token)
+            is_target = False
         else:
-            commands[-1].append(token)
-    return [c for c in commands if c]
+            current.words.append(token)
+    return [c for c in commands if c.words or c.redirects]
 
 
 def strip_prefix(words: list[str]) -> list[str]:
-    """Quita `if`, `sudo -H`, `timeout 60`, `VAR=1`… hasta llegar al programa."""
+    """Quita `if`, `sudo -u root`, `timeout 60`, `VAR=1`… hasta llegar al programa."""
     while words:
-        if words[0] in WRAPPERS:
+        if (with_value := WRAPPERS.get(words[0])) is not None:
             words = words[1:]
             while words and (words[0].startswith("-") or re.fullmatch(r"\d+[smhd]?", words[0])):
-                words = words[1:]
+                words = words[2:] if words[0] in with_value else words[1:]
         elif words[0] in KEYWORDS or ASSIGNMENT.match(words[0]):
             words = words[1:]
         else:
@@ -105,15 +136,20 @@ def strip_prefix(words: list[str]) -> list[str]:
     return words
 
 
-def git_subcommand(args: list[str]) -> tuple[str, list[str], str | None]:
+def git_subcommand(args: list[str]) -> tuple[str, list[str], str]:
     """Devuelve el subcomando de git, sus argumentos y la carpeta indicada con -C."""
-    folder = None
+    folder = "."
     while args and args[0].startswith("-"):
         takes_value = args[0] in {"-C", "-c"}
         if args[0] == "-C" and len(args) > 1:
             folder = args[1]
         args = args[2:] if takes_value else args[1:]
     return (args[0], args[1:], folder) if args else ("", [], folder)
+
+
+def resolve(path: str, cwd: str) -> Path:
+    expanded = os.path.expanduser(os.path.expandvars(path))
+    return Path(os.path.normpath(os.path.join(cwd, expanded)))
 
 
 # --- Comprobaciones ---
@@ -127,27 +163,65 @@ def is_secret_file(path: str) -> bool:
     return name == ".env" or name.startswith(".env.") or (is_glob and fnmatch(".env", name))
 
 
-def check_secrets(program: str, args: list[str]) -> Decision | None:
-    git_command = git_subcommand(args)[0] if program == "git" else ""
-    if program in HARMLESS or git_command in HARMLESS_GIT:
-        # Solo importa si redirige hacia .env o desde él.
-        args = [b for a, b in zip(args, args[1:], strict=False) if set(a) <= set("<>&|")]
-    elif program in {"grep", "egrep", "fgrep", "rg"}:
-        options = [a for a in args if a.startswith("-")]
-        paths = [a for a in args if not a.startswith("-")][1:]  # el primero es el patrón
-        recursive = "--recursive" in options or any(re.match(r"-\w*[rR]", o) for o in options)
-        excluded = any(o.startswith("--exclude") and ".env" in o for o in options)
-        everything = not paths or any(p in {".", "./", "*"} for p in paths)
-        if program != "rg" and recursive and everything and not excluded:
-            return RECURSIVE_GREP
-        args = paths
-    elif program.startswith("python") and "-c" in args:
-        if any(SECRET_IN_CODE.search(a) for a in args):
-            return SECRET
+def split_search(args: list[str]) -> tuple[list[str], list[str]]:
+    """Separa las opciones y las rutas de grep o rg, sin contar el patrón."""
+    options, rest = [], []
+    has_pattern = False
+    values = iter(args)
+    for arg in values:
+        if arg in GREP_VALUES:
+            next(values, None)
+        elif arg in {"-e", "-f", "--regexp"}:
+            has_pattern = True
+            next(values, None)
+        elif arg.startswith("-") and arg != "-":
+            options.append(arg)
+        else:
+            rest.append(arg)
+    return options, rest if has_pattern else rest[1:]
 
-    for arg in args:
-        if not arg.startswith("--exclude") and is_secret_file(re.split("[=@]", arg)[-1]):
-            return SECRET
+
+def check_search(program: str, args: list[str], cwd: str) -> Decision | None:
+    options, paths = split_search(args)
+    if any(is_secret_file(path) for path in paths):
+        return SECRET
+    if program == "rg":  # por defecto respeta .gitignore y salta los archivos ocultos
+        hidden = "--hidden" in options or "-." in options
+        reads_all = ("--no-ignore" in options and hidden) or any(
+            re.fullmatch(r"-\w*u\w*u\w*", o) for o in options
+        )
+    else:
+        reads_all = "--recursive" in options or any(re.match(r"-\w*[rR]", o) for o in options)
+        if any(o.startswith("--exclude") and ".env" in o for o in options):
+            reads_all = False
+    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd).resolve()
+    folders = [resolve(path, cwd).resolve() for path in paths or ["."]]
+    if reads_all and any(project.is_relative_to(folder) for folder in folders):
+        return RECURSIVE_SEARCH
+    return None
+
+
+def check_secrets(program: str, args: list[str], cwd: str) -> Decision | None:
+    if program in {"grep", "egrep", "fgrep", "rg"}:
+        return check_search(program, args, cwd)
+    if program == "dotenv" and {"list", "get"} & set(args):
+        return SECRET
+    if program == "git":
+        subcommand, git_args, _ = git_subcommand(args)
+        if subcommand in HARMLESS_GIT:
+            return None
+        forced = "--force" in git_args or any(re.match(r"-\w*f", a) for a in git_args)
+        everything = {".", "./", "*", "-A", "--all"} & set(git_args)
+        if subcommand == "add" and forced and everything:
+            return FORCED_ADD
+    if program in HARMLESS:
+        return None
+    if program.startswith("python") and any(SECRET_IN_CODE.search(a) for a in args):
+        return SECRET
+    if any(
+        is_secret_file(re.split("[=@]", arg)[-1]) for arg in args if not arg.startswith("--exclude")
+    ):
+        return SECRET
     return None
 
 
@@ -169,17 +243,17 @@ def is_global_install(program: str, path: str, args: list[str], venv_active: boo
     return uses_pip and "install" in args and not in_venv
 
 
-def current_branch(folder: str | None) -> str:
-    result = subprocess.run(
-        ["git", "symbolic-ref", "--short", "HEAD"], cwd=folder, capture_output=True, text=True
-    )
-    return result.stdout.strip()
+def is_on_main(folder: Path) -> bool:
+    try:
+        result = subprocess.run(
+            ["git", "symbolic-ref", "--short", "HEAD"], cwd=folder, capture_output=True, text=True
+        )
+    except OSError:  # carpeta que no se puede resolver: mejor preguntar
+        return True
+    return result.stdout.strip() == "main"
 
 
-def check_push(args: list[str], cwd: str | None) -> Decision | None:
-    subcommand, args, folder = git_subcommand(args)
-    if subcommand != "push":
-        return None
+def check_push(args: list[str], folder: Path, switched_to_main: bool) -> Decision | None:
     for arg in args:
         if arg.startswith(("--force", "+")) or arg == "--mirror" or re.match(r"-\w*f", arg):
             return FORCE_PUSH
@@ -189,50 +263,72 @@ def check_push(args: list[str], cwd: str | None) -> Decision | None:
     refs = [a for a in args if not a.startswith("-")][1:]  # el primero es el remoto
     if not refs and "--tags" in args:
         return None
-    targets = [ref.split(":")[-1].removeprefix("refs/heads/") for ref in refs] or ["HEAD"]
+    targets = {ref.split(":")[-1].removeprefix("refs/heads/") for ref in refs} or {"HEAD"}
     if "main" in targets:
         return PUSH_TO_MAIN
-    if {"HEAD", "@"} & set(targets):
-        where = str(PurePath(cwd or ".", folder or "."))
-        if current_branch(where) == "main":
-            return PUSH_TO_MAIN
+    if {"HEAD", "@"} & targets and (switched_to_main or is_on_main(folder)):
+        return PUSH_TO_MAIN
     return None
 
 
-def check_bash(command: str, cwd: str | None = None) -> Decision | None:
-    venv_active = False
-    question = None
-    for raw in split_commands(command):
-        words = strip_prefix(raw)
+def check_heredoc(program: str, body: str, cwd: str) -> Decision | None:
+    """El cuerpo de un heredoc solo importa si lo ejecuta un intérprete."""
+    if program in SHELLS:
+        return check_bash(body, cwd)
+    if program.startswith("python") and SECRET_IN_CODE.search(body):
+        return SECRET
+    return None
+
+
+def check_bash(command: str, cwd: str) -> Decision | None:
+    results: list[Decision | None] = []
+    for match in HEREDOC.finditer(command):
+        line = command[: match.start()].rsplit("\n", 1)[-1]
+        before = split_commands(line)
+        words = strip_prefix(before[-1].words) if before else []
+        if words:
+            results.append(check_heredoc(PurePath(words[0]).name, match[4], cwd))
+    command = HEREDOC.sub(r"\3\n", command)
+    results += [check_bash(inner, cwd) for inner in BACKTICKS.findall(command)]
+
+    venv_active = switched_to_main = False
+    for item in split_commands(command):
+        if any(is_secret_file(target) for target in item.redirects):
+            results.append(SECRET)
+        # Comandos dentro de otros: "$(…)" y bash -c "…".
+        for word in item.words:
+            results += [check_bash(inner, cwd) for inner in SUBSTITUTION.findall(word)]
+        words = strip_prefix(item.words)
         if not words:
             continue
         program, args = PurePath(words[0]).name, words[1:]
-        if program in {"source", "."} and args and args[0].endswith(".venv/bin/activate"):
-            venv_active = True
+        if program in SHELLS:
+            flag = next((i for i, a in enumerate(args) if re.fullmatch(r"-\w*c", a)), None)
+            if flag is not None and flag + 1 < len(args):
+                results.append(check_bash(args[flag + 1], cwd))
 
-        # Comandos dentro de otros: bash -c "…" y "$(…)".
-        nested = [inner for word in raw for inner in SUBSTITUTION.findall(word)]
-        if program in SHELLS and "-c" in args[:-1]:
-            nested.append(args[args.index("-c") + 1])
-        results = [check_bash(inner, cwd) for inner in nested]
-
-        results.append(check_secrets(program, args))
+        results.append(check_secrets(program, args, cwd))
         if is_global_install(program, words[0], args, venv_active):
             results.append(GLOBAL_INSTALL)
         if program == "git":
-            results.append(check_push(args, cwd))
+            subcommand, git_args, folder = git_subcommand(args)
+            if subcommand == "push":
+                results.append(check_push(git_args, resolve(folder, cwd), switched_to_main))
+            elif subcommand in {"switch", "checkout"} and "main" in git_args:
+                switched_to_main = True
+        elif program == "cd" and args:
+            cwd = str(resolve(args[0], cwd))
+        elif program in {"source", "."} and args and args[0].endswith(".venv/bin/activate"):
+            venv_active = True
 
-        for result in filter(None, results):
-            if result[0] == "deny":
-                return result
-            question = result
-    return question
+    found = [result for result in results if result]
+    return next((r for r in found if r[0] == "deny"), found[0] if found else None)
 
 
 def check(data: dict) -> Decision | None:
     tool_input = data.get("tool_input", {})
     if data.get("tool_name") == "Bash":
-        return check_bash(tool_input.get("command", ""), data.get("cwd"))
+        return check_bash(tool_input.get("command", ""), data.get("cwd") or os.getcwd())
     # Read, Edit y Write usan file_path; Grep, path y glob.
     paths = [tool_input.get(key) or "" for key in ("file_path", "path", "glob")]
     return SECRET if any(is_secret_file(path) for path in paths) else None

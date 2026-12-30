@@ -9,11 +9,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HOOKS = Path(__file__).resolve().parent.parent / ".claude/hooks"
+PROJECT = Path(__file__).resolve().parent.parent
+HOOKS = PROJECT / ".claude/hooks"
 
 
 def run_hook(name: str, data: dict, project: str | None = None) -> subprocess.CompletedProcess:
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": project or str(HOOKS.parent.parent)}
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": project or str(PROJECT)}
     return subprocess.run(
         [sys.executable, HOOKS / name],
         input=json.dumps(data),
@@ -24,7 +25,7 @@ def run_hook(name: str, data: dict, project: str | None = None) -> subprocess.Co
 
 
 def decision(tool: str, cwd: str | None = None, **tool_input: str) -> str | None:
-    data = {"tool_name": tool, "tool_input": tool_input, "cwd": cwd}
+    data = {"tool_name": tool, "tool_input": tool_input, "cwd": cwd or str(PROJECT)}
     result = run_hook("guard.py", data)
     assert result.returncode == 0, result.stderr
     if not result.stdout:
@@ -64,6 +65,17 @@ class GuardTests(unittest.TestCase):
                 "grep X <.env",
                 "grep TOKEN .env",
                 "grep -rn TOKEN .",
+                f"grep -rn TOKEN {PROJECT}",
+                "grep -rn TOKEN 2>/dev/null",
+                "grep -r -A 3 TOKEN",
+                "cd docs && grep -rn TOKEN ..",
+                "rg -uuu TOKEN .",
+                "dotenv list",
+                "git add -f .",
+                "echo `cat .env`",
+                "python3 - <<'EOF'\nprint(open('.env').read())\nEOF",
+                "bash <<'EOF'\ncat .env\nEOF",
+                "git -C ~/no-existe push; cat .env",
                 "grep -r TOKEN",
                 'echo "$(cat .env)"',
                 "echo X >> .env",
@@ -79,6 +91,11 @@ class GuardTests(unittest.TestCase):
             [
                 "cat .env.example",
                 "ls -la .env",
+                "chmod 600 .env",
+                "cd /tmp && grep -rn TOKEN .",
+                "rg TOKEN .",
+                "git add -f docs/guia.md",
+                "python3 - <<'EOF'\ntexto = 'El archivo `.env` no se sube'\nEOF",
                 "test -f .env && echo hay",
                 "git check-ignore .env",
                 "grep -n .env .gitignore",
@@ -107,6 +124,9 @@ class GuardTests(unittest.TestCase):
                 "if true; then pip install httpx; fi",
                 "timeout 60 pip install httpx",
                 "sudo -H pip install httpx",
+                "sudo -u root pip install httpx",
+                "timeout -s KILL 60 pip install httpx",
+                "bash -lc 'pip install httpx'",
                 'bash -c "pip install httpx"',
                 "uv pip install --system httpx",
                 "brew install postgresql",
@@ -146,7 +166,13 @@ class GuardTests(unittest.TestCase):
 
     def test_push_to_main(self):
         named = ["git push origin main", "git push origin HEAD:main", "git push --all"]
-        implicit = ["git push", "git push origin", "git push -u origin HEAD"]
+        implicit = [
+            "git push",
+            "git push origin",
+            "git push -u origin HEAD",
+            "git push 2>&1 | tail -5",
+            "git push -u origin 2>/dev/null",
+        ]
         with tempfile.TemporaryDirectory() as repo:
             subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
             self.assert_commands("ask", named + implicit, cwd=repo)
@@ -160,6 +186,8 @@ class GuardTests(unittest.TestCase):
             subprocess.run(branch, check=True)
             self.assert_commands("ask", named, cwd=repo)
             self.assert_commands(None, implicit, cwd=repo)
+            self.assert_commands("ask", ["git switch main && git push"], cwd=repo)
+            self.assert_commands("ask", ["git -C ~/no-existe push"], cwd=repo)
 
 
 class QuietWithoutVenvTests(unittest.TestCase):
