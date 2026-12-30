@@ -20,10 +20,29 @@ DEFAULT_WAIT_SECONDS = 5
 
 # Texto y anuncios.
 TEXT_CHANNELS = {0, 5}
-# Expulsar, banear, administrador, gestionar canales, servidor, mensajes, roles, webhooks y aislar.
-DANGEROUS_PERMISSIONS = (
-    1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 13 | 1 << 28 | 1 << 29 | 1 << 40
-)
+# Permisos que no debe recibir quien acaba de llegar, por el número de bit de Discord.
+DANGEROUS_BITS = {
+    1: "expulsar",
+    2: "banear",
+    3: "administrador",
+    4: "gestionar canales",
+    5: "gestionar el servidor",
+    7: "ver la auditoría",
+    13: "gestionar mensajes",
+    17: "mencionar a todo el mundo",
+    22: "silenciar en voz",
+    23: "ensordecer en voz",
+    24: "mover en voz",
+    27: "gestionar apodos",
+    28: "gestionar roles",
+    29: "gestionar webhooks",
+    30: "gestionar emojis",
+    33: "gestionar eventos",
+    34: "gestionar hilos",
+    40: "aislar",
+    51: "fijar mensajes",
+}
+DANGEROUS_PERMISSIONS = sum(1 << bit for bit in DANGEROUS_BITS)
 
 
 @dataclass(frozen=True)
@@ -125,7 +144,7 @@ class DiscordClient:
     async def get_assignable_roles(self) -> list[Role]:
         """Roles que el bot puede dar: por debajo del suyo y sin poderes de gestión.
 
-        Los de admin y moderación quedan fuera aunque el orden en Discord esté mal.
+        Los que ya tienen otro uso quedan fuera aunque el orden en Discord esté mal.
         """
         roles = {int(role["id"]): role for role in await self._get_guild("/roles")}
         bot = await self._get_guild(f"/members/{self._settings.discord_client_id}")
@@ -134,6 +153,8 @@ class DiscordClient:
             self._settings.discord_guild_id,  # @everyone
             self._settings.discord_admin_role_id,
             self._settings.discord_mod_role_id,
+            self._settings.discord_sub_role_id,
+            self._settings.discord_stream_alerts_role_id,
         }
         assignable = [
             role

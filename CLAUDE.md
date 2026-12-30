@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tribbo es un bot de Discord y una web para la comunidad de un creador de contenido de Twitch. Un solo servidor de Discord y un solo canal. Habla con la persona en español.
 
-**Estado:** fase 3 terminada: base de datos, login, bot (bienvenida, avisos y auditoría) y ajustes del panel. Siguen los sorteos, fase 4. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
+**Estado:** fase 4 terminada: base de datos, login, bot (bienvenida, avisos y auditoría), ajustes y sorteos. Siguen los directos, fase 5. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
 
 ## Normas de la persona
 - **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
@@ -34,7 +34,8 @@ Dos procesos que comparten repositorio:
 - **`tribbo/core`**: modelos y reglas de negocio, sin depender de Discord ni de HTTP. Un sorteo se comporta igual desde el botón de Discord que desde la web porque ambos pasan por aquí.
 
 Decisiones que afectan a varias partes:
-- **De la web al bot:** la API guarda tareas pendientes en la base de datos y el bot las recoge. Así no se pierden si el bot está apagado.
+- **De la web al bot:** la API guarda tareas en `bot_tasks`, en la misma transacción que el cambio, y el bot las recoge cada 3 segundos (`tribbo/bot/tasks.py`). Así no se pierden si está apagado. Caducan al día.
+- **Sorteos:** las reglas están en `tribbo/core/raffles.py`. `RaffleService` (`tribbo/api/raffles.py`) saca los ganadores, a mano o a su hora, y comprueba los requisitos en Discord otra vez.
 - **Ajustes:** una sola fila en `server_settings`, que se edita en `/admin/ajustes`. El bot la pide a la API y la recuerda 30 segundos.
 - **Sesión:** la cookie, firmada, solo guarda el ID de Discord y el token CSRF. El nombre y los roles se piden a Discord con el token del bot y se recuerdan 30 segundos. La sesión caduca a los 7 días de entrar.
 - **Permisos:** se comprueban en la API en cada petición, según los roles de Discord (`Admin` y `CurrentMember` en `tribbo/api/auth.py`). Toda acción por POST lleva `verify_csrf`. Ocultar un botón no es un permiso.

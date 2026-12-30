@@ -17,7 +17,7 @@ from fakes import (
     http_error,
 )
 
-from tribbo.bot import audit
+from tribbo.bot import audit, tasks
 
 
 def change(key, old=None, new=None):
@@ -215,7 +215,8 @@ async def test_nothing_is_lost_while_the_api_is_down(server, api, clock, make_en
         server.moderate(entry)
     await clock.advance(1000)
     assert saved_ids(api) == ids(before)
-    assert clock.waits[:7] == [2, 10, 30, 120, 300, 300, 300]
+    waits = [wait for wait in clock.waits if wait != tasks.POLL_SECONDS]
+    assert waits[:7] == [2, 10, 30, 120, 300, 300, 300]
 
     api.down = False
     await clock.advance(300)

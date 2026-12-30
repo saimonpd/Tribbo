@@ -1,5 +1,6 @@
 """Bienvenida: rol, saludo y registro de entradas y salidas."""
 
+import aiohttp
 import discord
 import pytest
 from fakes import CHANNEL, HOME, OTHER_GUILD, WELCOME_ROLE, http_error
@@ -166,18 +167,39 @@ async def test_gives_up_after_a_few_tries_and_keeps_working(server, api, clock, 
     await clock.advance(600)
     assert api.calls.count("/internal/members/events") == 4
     assert "Se ha perdido un evento" in caplog.text
-    assert "100" not in caplog.text  # a quién le ha pasado no va al log
+    assert "100" not in " ".join(caplog.messages)  # a quién le ha pasado no va al log
     api.down = False
     server.join(101)
     await clock.advance(10)
     assert server.mention_ids() == [[101]]
 
 
-async def test_pending_greetings_are_sent_when_shutting_down(server, clock):
+async def test_pending_greetings_are_sent_when_shutting_down(server, clock, caplog):
     server.join(100)
     await clock.advance(5)
     await server.bot.close()
     assert server.mention_ids() == [[100]]
+    assert "Tareas sin acabar" not in caplog.text
+
+
+async def test_network_cuts_are_logged_and_the_bot_keeps_working(server, clock, caplog):
+    server.role_error = server.send_error = aiohttp.ClientConnectionError()
+    server.join(100)
+    await clock.advance(10)
+    assert "No se ha dado el rol" in caplog.text
+    assert "No se ha enviado el saludo" in caplog.text
+    server.role_error = server.send_error = None
+    server.join(101)
+    await clock.advance(10)
+    assert server.mention_ids() == [[101]]
+
+
+async def test_many_arrivals_with_the_api_down_share_the_failure(server, api, clock):
+    api.down = True
+    for member_id in range(100, 130):
+        server.join(member_id)
+    await clock.advance(0)
+    assert api.calls.count("/internal/settings") == 1
 
 
 @pytest.mark.parametrize("guild_id", [HOME, OTHER_GUILD])

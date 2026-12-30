@@ -4,6 +4,7 @@
 """
 
 import traceback
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -11,9 +12,11 @@ from alembic.migration import MigrationContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tribbo.core import audit
+from tribbo.core import audit, raffles
 from tribbo.core.config import get_settings
 from tribbo.core.database import SCHEMA, Base, create_engine, create_session_factory
+from tribbo.core.members import Member
+from tribbo.core.raffles import JoinResult, RaffleData
 
 pytestmark = pytest.mark.supabase
 
@@ -94,3 +97,20 @@ async def test_database_error_traceback_does_not_show_row_data(engine):
     # Sin `assert ... not in logged`, para que pytest no vuelque la traza al fallar.
     leaked = "dato-inventado" in logged
     assert not leaked, "La traza incluye los datos de la fila (DETAIL de Postgres)"
+
+
+async def test_raffle_on_postgres(engine):
+    """Los bloqueos de fila no existen en SQLite."""
+    async with create_session_factory(engine)() as session:
+        data = RaffleData(prize="Prueba", ends_at=datetime.now(UTC) + timedelta(hours=1))
+        raffle = await raffles.create(session, data, actor_id=1, source="web")
+        member = Member(2**62, "Ana", frozenset())
+        results = [await raffles.join(session, raffle.id, member, 5) for _ in range(2)]
+        assert results == [JoinResult.JOINED, JoinResult.ALREADY]
+        await raffles.close(session, raffle.id, actor_id=1, source="web")
+        assert await raffles.candidates(session, raffle.id) == [member.id]
+        await raffles.save_winners(session, raffle.id, [member.id], actor_id=1, source="web")
+        await raffles.claim(session, raffle.id, member.id)
+        assert await raffles.unclaimed(session, datetime.now(UTC)) == []
+        await raffles.delete_expired(session)
+        await session.rollback()

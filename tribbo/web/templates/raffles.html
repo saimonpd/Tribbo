@@ -2,5 +2,47 @@
 {% block title %}Sorteos | Tribbo{% endblock %}
 {% block content %}
 <h1>Sorteos</h1>
-<p>Todavía no están disponibles. Cuando empiecen, los verás aquí y en el servidor de Discord.</p>
+{% if current or results %}
+<p>Se participa desde Discord: busca el sorteo en el servidor y pulsa Participar. Desde esta web todavía no se puede. Las horas son las de la España peninsular.</p>
+{% else %}
+<p>Ahora mismo no hay ningún sorteo. Cuando haya uno, lo verás aquí y en el servidor de Discord, que es desde donde se participa.</p>
+{% endif %}
+
+{% if current %}
+<h2>En marcha</h2>
+<ul class="raffles">
+  {% for raffle in current %}
+  <li>
+    <h3>{{ raffle.prize }}</h3>
+    {% if raffle.description %}<p class="description">{{ raffle.description }}</p>{% endif %}
+    {% if raffle.status == "open" and raffle.ends_at > now %}
+    <p class="state">Acaba el <time datetime="{{ raffle.ends_at | iso }}">{{ raffle.ends_at | fecha }}</time></p>
+    {% else %}
+    <p class="state">Ya no admite participantes. Falta sacar ganador.</p>
+    {% endif %}
+    <p>{{ "Solo para subs" if raffle.subs_only else "Para todo el servidor" }}</p>
+    <p>Participantes: {{ counts[raffle.id] }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% elif results %}
+<p>Ahora mismo no hay ningún sorteo abierto.</p>
+{% endif %}
+
+{% if results %}
+<h2>Últimos resultados</h2>
+{% if not member %}<p><a href="/auth/discord/login">Entra con Discord</a> para ver quién ha ganado.</p>{% endif %}
+<ul class="raffles">
+  {% for raffle in results %}
+  <li>
+    <h3>{{ raffle.prize }}</h3>
+    <p>Acabó el <time datetime="{{ raffle.ends_at | iso }}">{{ raffle.ends_at | fecha }}</time></p>
+    <p>Participantes: {{ counts[raffle.id] }}</p>
+    {% if member %}
+    <p class="state">{% if winners[raffle.id] %}{{ "Ganador" if winners[raffle.id] | length == 1 else "Ganadores" }}: {{ winners[raffle.id] | join(", ") }}{% else %}Se quedó sin ganador{% endif %}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

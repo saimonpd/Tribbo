@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from tribbo.api.discord import DiscordError
 from tribbo.api.raffles import RaffleService
-from tribbo.core import raffles
+from tribbo.core import bot_tasks, raffles, server_settings
 from tribbo.core.members import Member
 from tribbo.core.models import AuditEntry, BotTask, Raffle
 from tribbo.core.raffles import JoinResult, RaffleData, RaffleError
@@ -230,3 +230,52 @@ async def test_every_entry_can_win(new_raffle, service, sessions):
         raffle = await session.get(Raffle, raffle_id)
     seen = {(await service._choose(raffle, 1))[0] for _ in range(200)}
     assert seen == {1, 2, 3, 4}
+
+
+async def test_a_raffle_stuck_without_winner_can_be_cancelled(
+    new_raffle, service, sessions, state, discord
+):
+    raffle_id = await new_raffle(people=1)
+    discord.is_down = True
+    with pytest.raises(RaffleError):
+        await service.draw(raffle_id, actor_id=ACTOR, source="web")
+    async with sessions.begin() as session:
+        await raffles.cancel(session, raffle_id, actor_id=ACTOR, source="web")
+    discord.is_down = False
+    await service.check(datetime.now(UTC))
+    raffle, draws = await state(raffle_id)
+    assert (raffle.status, draws) == ("cancelled", [])
+
+
+async def test_old_raffles_are_deleted_with_their_people(new_raffle, service, sessions):
+    old, recent = await new_raffle(people=2), await new_raffle(people=1)
+    await service.draw(old, actor_id=ACTOR, source="web")
+    now = datetime.now(UTC)
+    async with sessions.begin() as session:
+        (await raffles.find(session, old)).ends_at = now - timedelta(days=366)
+    async with sessions.begin() as session:
+        assert await raffles.delete_expired(session, now) == 1
+    async with sessions() as session:
+        assert [r.id for r in await raffles.recent(session)] == [recent]
+        assert await raffles.count_entries(session, [old, recent]) == {old: 0, recent: 1}
+        assert await raffles.draws(session, old) == []
+
+
+async def test_sixty_days_is_allowed(new_raffle):
+    await new_raffle(ends_at=datetime.now(UTC) + timedelta(days=60, seconds=1))
+
+
+async def test_choosing_a_channel_publishes_unfinished_raffles(new_raffle, sessions):
+    raffle_id, cancelled = await new_raffle(), await new_raffle()
+    async with sessions.begin() as session:
+        await raffles.cancel(session, cancelled, actor_id=ACTOR, source="web")
+        for task in await bot_tasks.pending(session):
+            await bot_tasks.finish(session, task.id)
+    changes = server_settings.Changes(
+        None, None, "Hola", raffles_channel_id=9, streams_channel_id=None
+    )
+    async with sessions.begin() as session:
+        await server_settings.update(session, changes, actor_id=ACTOR)
+    async with sessions() as session:
+        tasks = await bot_tasks.pending(session)
+    assert [(t.kind, t.payload) for t in tasks] == [("raffle.refresh", {"raffle_id": raffle_id})]

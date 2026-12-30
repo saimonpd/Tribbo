@@ -2,7 +2,7 @@
 
 Bot de Discord y web para la comunidad de un creador de contenido de Twitch: bienvenida, sorteos, avisos de directos, auditoría y panel de administración.
 
-**Estado:** fase 3 de 8. Funcionan la web, el login y el bot con bienvenida, avisos y auditoría; aún no hay sorteos.
+**Estado:** fase 4 de 8. Funcionan la web, el login, el bot y los sorteos; aún no hay directos.
 
 ## Con qué está hecho
 
@@ -34,6 +34,8 @@ Con la web encendida, en otra terminal:
 .venv/bin/python -m tribbo.bot --sync
 ```
 `--sync` registra los comandos en Discord. Solo hace falta la primera vez y cuando cambien.
+
+Mientras el bot está apagado no se saluda ni se registra a quien entra o sale. La auditoría sí se pone al día al volver.
 
 ## Fases
 
