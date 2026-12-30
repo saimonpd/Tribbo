@@ -5,6 +5,7 @@ paths:
   - "migrations/**"
 ---
 # Base de datos
+- Antes de crear o cambiar tablas, usa la skill `supabase-postgres-best-practices`. Si choca con estas reglas, mandan estas.
 - Solo la API abre sesiones de base de datos.
 - Todo cambio de esquema es una migración de Alembic reversible. Nunca desde el panel ni el MCP.
 - Cada tabla nueva activa RLS sin políticas en su migración: así la API pública de Supabase no enseña nada.
