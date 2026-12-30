@@ -1,12 +1,13 @@
 """Tablas de la base de datos."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import (
     JSON,
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     Dialect,
     ForeignKey,
@@ -189,3 +190,14 @@ class Stream(Base):
     ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # Vacío si es la continuación de uno que se cortó: no se avisa dos veces.
     announced_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class DailyStats(Base):
+    """Foto diaria del servidor. El bot la actualiza cada hora y queda la última del día."""
+
+    __tablename__ = "daily_stats"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    members: Mapped[int] = mapped_column(Integer)
+    # Personas con el rol de avisos de directos.
+    alerts: Mapped[int] = mapped_column(Integer)

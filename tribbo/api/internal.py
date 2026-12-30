@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tribbo.api.auth import Discord
 from tribbo.api.raffles import RaffleService
-from tribbo.core import audit, bot_tasks, member_events, raffles, server_settings
+from tribbo.core import audit, bot_tasks, member_events, raffles, server_settings, stats
 from tribbo.core.members import is_moderator
 from tribbo.core.models import Raffle
 from tribbo.core.raffles import JoinResult, RaffleData
@@ -272,3 +272,16 @@ async def redraw(
 @router.post("/raffles/{raffle_id}/claim", status_code=status.HTTP_204_NO_CONTENT)
 async def claim_prize(raffle_id: int, member: MemberIn, session: Transaction) -> None:
     await raffles.claim(session, raffle_id, member.member_id)
+
+
+# --- Estadísticas ---
+
+
+class StatsIn(BaseModel):
+    members: int = Field(ge=0)
+    alerts: int = Field(ge=0)
+
+
+@router.post("/stats", status_code=status.HTTP_204_NO_CONTENT)
+async def save_stats(new: StatsIn, session: Transaction) -> None:
+    await stats.save_today(session, members=new.members, alerts=new.alerts, now=datetime.now(UTC))
