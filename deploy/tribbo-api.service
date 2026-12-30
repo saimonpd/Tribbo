@@ -1,0 +1,24 @@
+[Unit]
+Description=Tribbo: API y web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tribbo
+WorkingDirectory=/opt/tribbo
+# Solo escucha en la propia máquina: Caddy pone el HTTPS delante.
+# Sin registro de accesos, porque apunta IPs y códigos de login.
+ExecStart=/opt/tribbo/.venv/bin/uvicorn tribbo.api.app:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+Restart=always
+RestartSec=5
+# Si algo sale mal, que solo pueda tocar lo suyo.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

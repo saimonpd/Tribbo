@@ -2,6 +2,13 @@
 {% block title %}Directos | Tribbo{% endblock %}
 {% block content %}
 <h1>Directos</h1>
-<p>Pronto podrás verlos sin salir de esta página. Mientras tanto, puedes verlos en Twitch.</p>
+{% if stream %}
+<h2 class="description">{{ stream.title or "Directo sin título" }}</h2>
+<p class="state">{{ channel }} está en directo{% if stream.game %} con {{ stream.game }}{% endif %}.</p>
+<p>Empezó el <time datetime="{{ stream.started_at | iso }}">{{ stream.started_at | fecha }}</time> (hora de la España peninsular).</p>
+{% include "_player.html" %}
+{% else %}
+<p>Ahora mismo {{ channel }} no está en directo. Cuando empiece, podrás verlo desde aquí.</p>
 <a class="button" href="https://www.twitch.tv/{{ channel }}">Ver a {{ channel }} en Twitch</a>
+{% endif %}
 {% endblock %}
