@@ -1,0 +1,31 @@
+# Claves: nunca se suben
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Datos locales y copias de seguridad
+*.db
+*.sqlite3
+*.dump
+*.dump.gz
+*.sql
+*.sql.gz
+backups/
+logs/
+*.log
+
+# Configuración personal
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store
+.idea/
+.vscode/
