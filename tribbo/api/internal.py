@@ -114,6 +114,7 @@ class TaskOut(BaseModel):
     id: int
     kind: str
     payload: dict[str, Any]
+    created_at: datetime
 
 
 @router.get("/tasks")

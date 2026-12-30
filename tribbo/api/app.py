@@ -21,6 +21,7 @@ from tribbo.api import auth, internal
 from tribbo.api.discord import DiscordClient, DiscordError
 from tribbo.api.maintenance import run_daily
 from tribbo.api.raffles import RaffleService
+from tribbo.api.twitch import TwitchClient, watch
 from tribbo.core.config import Settings, get_settings
 from tribbo.core.database import create_engine, create_session_factory
 from tribbo.core.raffles import RaffleError
@@ -30,9 +31,11 @@ from tribbo.web.rendering import FOLDER, PageError, show_page_error
 logger = logging.getLogger(__name__)
 
 SECURITY_HEADERS = {
-    # Solo se carga lo que sirve la propia web, y nadie puede incrustarla en otra.
+    # Solo se carga lo que sirve la propia web, más el reproductor de Twitch, y nadie puede
+    # incrustarla en otra.
     "Content-Security-Policy": (
-        "default-src 'self'; base-uri 'none'; object-src 'none'; "
+        "default-src 'self'; frame-src https://player.twitch.tv; base-uri 'none'; "
+        "object-src 'none'; "
         "form-action 'self'; frame-ancestors 'none'"
     ),
     "Referrer-Policy": "same-origin",
@@ -119,7 +122,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with httpx.AsyncClient(timeout=10) as http:
             app.state.discord = DiscordClient(settings, http)
             app.state.raffles = RaffleService(settings, app.state.sessions, app.state.discord)
-            async with running(run_daily(app.state.sessions), app.state.raffles.run()):
+            loops = (
+                run_daily(app.state.sessions),
+                app.state.raffles.run(),
+                watch(TwitchClient(settings, http), app.state.sessions),
+            )
+            async with running(*loops):
                 yield
         await engine.dispose()
 

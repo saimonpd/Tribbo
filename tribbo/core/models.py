@@ -171,3 +171,21 @@ class BotTask(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, server_default=func.now())
     done_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class Stream(Base):
+    """Un directo de Twitch."""
+
+    __tablename__ = "streams"
+
+    id: Mapped[int] = mapped_column(BigId, Identity(always=True), primary_key=True)
+    # Twitch da un ID nuevo cada vez que se corta y vuelve.
+    twitch_id: Mapped[str] = mapped_column(Text, unique=True)
+    title: Mapped[str] = mapped_column(Text)
+    game: Mapped[str] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime, index=True)
+    last_seen_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # Vacío mientras sigue en marcha.
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    # Vacío si es la continuación de uno que se cortó: no se avisa dos veces.
+    announced_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
