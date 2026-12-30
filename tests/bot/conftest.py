@@ -7,6 +7,7 @@ from typing import Any
 import discord
 import httpx
 import pytest
+from discord.webhook.async_ import AsyncWebhookAdapter
 from fakes import (
     BOT,
     HOME,
@@ -21,7 +22,7 @@ from fakes import (
 )
 
 from tribbo.bot import api as api_module
-from tribbo.bot import client
+from tribbo.bot import client, tasks
 from tribbo.bot.api import ApiClient
 from tribbo.bot.client import TribboBot
 
@@ -44,6 +45,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
     monkeypatch.setattr(asyncio, "sleep", clock.sleep)
     monkeypatch.setattr(api_module, "time", clock)
+    monkeypatch.setattr(tasks, "time", clock)
     monkeypatch.setattr(client, "SHUTDOWN_SECONDS", 0.01)
     return clock
 
@@ -54,7 +56,7 @@ def api() -> FakeApi:
 
 
 @pytest.fixture
-async def start_bot(settings, api, clock):
+async def start_bot(settings, api, clock, monkeypatch):
     """Arranca bots sin conectarlos. Arrancar otro equivale a reiniciar."""
     started: list[FakeDiscord] = []
     transport = httpx.MockTransport(api.handle)
@@ -64,6 +66,7 @@ async def start_bot(settings, api, clock):
             bot = TribboBot(settings, ApiClient(http))
             await bot._async_setup_hook()
             server = FakeDiscord(bot)
+            monkeypatch.setattr(AsyncWebhookAdapter, "request", server.answer)
             await bot.setup_hook()
             state = bot._connection
             state.user = discord.ClientUser(state=state, data=user(BOT, bot=True))
