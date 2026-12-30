@@ -13,7 +13,8 @@ En Proxmox: 2 núcleos, 2 GB de memoria y 20 GB de disco sobran. Ponle una **IP 
 Entra en la máquina y ejecuta:
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl ca-certificates python3-venv postgresql-common
+sudo apt install -y git curl ca-certificates nano ufw software-properties-common postgresql-common
+sudo timedatectl set-timezone Europe/Madrid
 ```
 
 **Python 3.13**, el mismo que en tu portátil. Ubuntu suele traer otra versión, así que se instala aparte, desde el repositorio [deadsnakes](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa):
@@ -37,8 +38,8 @@ pg_dump --version
 sudo useradd --system --home-dir /opt/tribbo --shell /usr/sbin/nologin tribbo
 sudo install -d -o tribbo -g tribbo -m 755 /opt/tribbo
 sudo install -d -o tribbo -g tribbo -m 700 /var/backups/tribbo
-sudo -u tribbo git clone https://github.com/saimonpd/Tribbo.git /opt/tribbo
 cd /opt/tribbo
+sudo -u tribbo git clone https://github.com/saimonpd/Tribbo.git .
 sudo -u tribbo python3.13 -m venv .venv
 sudo -u tribbo .venv/bin/pip install -r requirements.lock
 ```
@@ -80,8 +81,8 @@ sudo install -m 644 deploy/*.service deploy/*.timer /etc/systemd/system/
 sudo install -m 755 deploy/update.sh /usr/local/sbin/tribbo-update
 sudo systemctl daemon-reload
 sudo systemctl enable --now tribbo-api tribbo-bot tribbo-backup.timer
-systemctl status tribbo-api tribbo-bot
-curl http://127.0.0.1:8000/health
+curl --silent --retry 10 --retry-connrefused http://127.0.0.1:8000/health
+systemctl status --no-pager tribbo-api tribbo-bot
 ```
 
 ## 6. HTTPS en tu red
@@ -122,7 +123,7 @@ sudo systemctl start tribbo-backup.service
 sudo ls -lh /var/backups/tribbo
 ```
 
-Están en la misma máquina que Tribbo. Añade la máquina virtual a las copias de Proxmox, a ser posible en otro disco. Esas copias incluyen tus claves y datos de la comunidad: cífralas y borra las antiguas.
+Están en la misma máquina que Tribbo. Añade la máquina virtual a las copias de Proxmox, a ser posible en otro disco. Esas copias incluyen tus claves y datos de la comunidad. Las normales de Proxmox no se cifran: guárdalas en un disco cifrado, o usa Proxmox Backup Server, que sí puede. Borra las antiguas.
 
 **Recuperar una copia.** Las tablas actuales no se borran: se apartan, por si algo sale mal.
 
@@ -156,7 +157,16 @@ Prueba una vez la recuperación en `tribo-dev` antes de necesitarla de verdad.
 
 ## Día a día
 
-- **Actualizar** a lo último de `main`, con copia de seguridad previa: `sudo tribbo-update`. Si avisa de que han cambiado los archivos de `deploy/`, míralos y repite el primer bloque del paso 5.
+- **Actualizar** a lo último de `main`, con copia de seguridad previa: `sudo tribbo-update`. Si avisa de que han cambiado los archivos de `deploy/`, míralos y aplícalos:
+  ```bash
+  cd /opt/tribbo
+  sudo install -m 644 deploy/*.service deploy/*.timer /etc/systemd/system/
+  sudo install -m 755 deploy/update.sh /usr/local/sbin/tribbo-update
+  sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
+  sudo systemctl daemon-reload
+  sudo systemctl restart tribbo-api tribbo-bot
+  sudo systemctl reload caddy
+  ```
 - **Ver qué pasa:** `journalctl -u tribbo-bot -n 50` o `journalctl -u tribbo-api -n 50`
 - **Reiniciar:** `sudo systemctl restart tribbo-api tribbo-bot`
 - **Si cambian los comandos de Discord:**

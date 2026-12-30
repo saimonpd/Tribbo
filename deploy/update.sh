@@ -16,11 +16,16 @@ as_tribbo .venv/bin/pip install --quiet -r requirements.lock
 
 # Con la web y el bot parados, para que nadie use tablas a medio cambiar.
 systemctl stop tribbo-bot tribbo-api
-as_tribbo .venv/bin/alembic upgrade head
+if ! as_tribbo .venv/bin/alembic upgrade head; then
+  # No se enciende solo: el código ya es el nuevo y las tablas no.
+  echo "Han fallado los cambios en las tablas y Tribbo SIGUE PARADO." >&2
+  echo "La copia de antes está en /var/backups/tribbo. Mira la guía: «Recuperar una copia»." >&2
+  exit 1
+fi
 systemctl start tribbo-api tribbo-bot
 
 if ! as_tribbo git diff --quiet "$before" HEAD -- deploy; then
-  echo "AVISO: han cambiado archivos de deploy/. Revísalos e instálalos a mano (paso 5 de la guía)."
+  echo "AVISO: han cambiado archivos de deploy/. Revísalos y aplícalos: apartado «Día a día» de la guía."
 fi
 
 echo "Comprobando que responde…"
