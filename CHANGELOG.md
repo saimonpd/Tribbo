@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+### Fase 2: base de datos, API y login
+- Conexión cifrada con Supabase y migraciones que se pueden deshacer.
+- Registro de auditoría, con borrado a los 90 días.
+- Primera versión de la API, con una página que indica si todo responde (`/health`).
+
 ### Fase 1: base del proyecto
 - Dependencias, configuración de ejemplo y guía para crear las aplicaciones de Discord y Twitch.
 - Comprobador de `.env`, que prueba las claves sin enseñarlas.

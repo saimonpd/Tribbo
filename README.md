@@ -2,7 +2,7 @@
 
 Bot de Discord y web para la comunidad de un creador de contenido de Twitch: bienvenida, sorteos, avisos de directos, auditoría y panel de administración.
 
-**Estado:** fase 1 de 8. Todavía no hay nada que ejecutar.
+**Estado:** fase 2 de 8. La API arranca y conecta con la base de datos; aún no hay web ni bot.
 
 ## Con qué está hecho
 
@@ -12,11 +12,20 @@ Python 3.13, discord.py, FastAPI, Jinja2, HTMX y Postgres en Supabase.
 
 ```bash
 python3.13 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install --uploaded-prior-to P14D -r requirements.txt
 cp .env.example .env
 ```
 
 Para rellenar `.env`, sigue la [guía de Discord y Twitch](docs/crear-aplicaciones.md).
+
+## Arrancar la API
+
+```bash
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn tribbo.api.app:create_app --factory --reload
+```
+
+Abre <http://localhost:8000/health>. Si todo va bien, verás `{"status":"ok","database":"ok"}`.
 
 ## Fases
 

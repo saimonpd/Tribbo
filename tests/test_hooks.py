@@ -1,5 +1,5 @@
 """Tests de los hooks. Solo usan la librería estándar: funcionan también sin .venv con
-`python3.13 -m unittest discover tests`."""
+`python3.13 -m unittest tests/test_hooks.py`."""
 
 import json
 import os

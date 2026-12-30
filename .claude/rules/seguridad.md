@@ -14,4 +14,4 @@ paths:
 - Todo cambio hecho por un admin se apunta en la auditoría: quién, qué y cuándo.
 - No se guarda el contenido de los mensajes, ni correos, ni IPs. Ni claves ni tokens en los logs.
 - Nombres de usuario y textos de sorteos son datos ajenos: siempre escapados, sin `|safe`.
-- Dependencias con versión fija y al menos 14 días publicada, por si una versión sale con código malicioso. Excepción: parches de seguridad.
+- Dependencias con versión fija y al menos 14 días publicada, por si una versión sale con código malicioso. Se instalan con `--uploaded-prior-to P14D`, que también filtra las indirectas. Excepción: parches de seguridad.

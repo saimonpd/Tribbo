@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tribbo es un bot de Discord y una web para la comunidad de un creador de contenido de Twitch. Un solo servidor de Discord y un solo canal. Habla con la persona en español.
 
-**Estado:** fase 1 (base del proyecto). Todavía no hay código de la aplicación; las fases están en `README.md`. Actualiza esta línea al cerrar cada fase.
+**Estado:** fase 2 en curso. Hechas la base de datos y una API mínima (`/health`); faltan el login y los permisos. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
 
 ## Normas de la persona
 - **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
@@ -14,11 +14,15 @@ Tribbo es un bot de Discord y una web para la comunidad de un creador de conteni
 ## Comandos
 ```bash
 python3.13 -m venv .venv                          # crear el entorno
-.venv/bin/pip install -r requirements.txt         # dependencias
-.venv/bin/python -m pytest                        # todos los tests
+.venv/bin/pip install --uploaded-prior-to P14D -r requirements.txt   # dependencias con más de 14 días
+.venv/bin/uvicorn tribbo.api.app:create_app --factory --reload   # API en localhost:8000
+.venv/bin/python -m pytest                        # tests rápidos, sin red
+.venv/bin/python -m pytest -m supabase            # tests contra la base de datos de desarrollo
 .venv/bin/python -m pytest tests/test_x.py::test_y   # un solo test
+.venv/bin/alembic revision --autogenerate -m "que cambia"   # nueva migración; revísala a mano
+.venv/bin/alembic upgrade head                    # aplicar migraciones
 .venv/bin/ruff format . && .venv/bin/ruff check --fix .
-python3.13 -m unittest discover tests             # tests de los hooks, sin .venv
+python3.13 -m unittest tests/test_hooks.py             # tests de los hooks, sin .venv
 .venv/bin/python scripts/check_env.py --online    # revisa .env sin enseñar valores
 ```
 
@@ -31,7 +35,7 @@ Dos procesos que comparten repositorio:
 Decisiones que afectan a varias partes:
 - **De la web al bot:** la API guarda tareas pendientes en la base de datos y el bot las recoge. Así no se pierden si el bot está apagado.
 - **Permisos:** se comprueban en la API en cada petición, según los roles de Discord. Ocultar un botón no es un permiso.
-- **Base de datos:** Postgres en Supabase. El esquema cambia solo con migraciones de Alembic. El MCP de Supabase es de lectura y apunta a desarrollo.
+- **Base de datos:** Postgres en Supabase, en el esquema privado `tribbo` y no en `public`, que Supabase expone en su API. El esquema cambia solo con migraciones de Alembic. El MCP de Supabase es de lectura y apunta a desarrollo.
 - **Twitch:** se consulta su API cada minuto, porque los webhooks exigen HTTPS público y la web solo está en la red local. Quién es sub se sabe por el rol que da la integración de Twitch con Discord.
 - **Producción:** máquina virtual con Ubuntu Server en Proxmox, con dos servicios de systemd.
 
