@@ -9,7 +9,7 @@ Tribbo es un bot de Discord y una web para la comunidad de un creador de conteni
 ## Normas de la persona
 - **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
 - **`.env` no se lee ni se edita.** Las variables nuevas van en `.env.example`, y se avisa a la persona para que las rellene.
-- **La unión a `main` la aprueba la persona.** El repositorio es público: ni claves, ni correos, ni IPs, ni datos de la comunidad.
+- **A `main` solo se llega con un pull request que acepta la persona.** El repositorio es público: ni claves, ni correos, ni IPs, ni datos de la comunidad.
 
 ## Comandos
 ```bash
@@ -19,6 +19,7 @@ python3.13 -m venv .venv                          # crear el entorno
 .venv/bin/python -m pytest tests/test_x.py::test_y   # un solo test
 .venv/bin/ruff format . && .venv/bin/ruff check --fix .
 python3.13 -m unittest discover tests             # tests de los hooks, sin .venv
+.venv/bin/python scripts/check_env.py --online    # revisa .env sin enseñar valores
 ```
 
 ## Arquitectura (prevista)
@@ -43,11 +44,18 @@ Decisiones que afectan a varias partes:
 - Si tras dos intentos sigue fallando, o la solución cambia el plan, para y explica qué pasa y qué opciones hay.
 - Cuenta siempre qué falló, por qué y cómo se ha resuelto.
 
-## Al cerrar cada fase
+## Ramas y pull requests
+- `main` siempre funciona. Nadie hace commits ni push directos.
+- Una rama por pieza que se pueda revisar de una vez, no una por fase entera: `fase-2-base-de-datos`, `fase-2-login`. Arreglos sueltos: `arreglo-nombre-corto`.
+- Cada rama sale de `main` actualizado. No se encadena una rama sobre otra sin aceptar.
+- Cada rama acaba en un pull request con la plantilla de `.github/`. Los cambios que pida la persona van a la misma rama.
+- Lo acepta la persona con "Squash and merge". Después se borra la rama y se actualiza `main` en local.
+
+## Al cerrar cada pull request
 1. `tests`: cubre lo nuevo y ejecuta la batería completa.
 2. `revisor-codigo` y `seguridad`; si cambia la interfaz, también `accesibilidad`; si cambian textos visibles, `textos`.
-3. `creador-contenido`: ideas de mejora. Se proponen a la persona, no se implementan sin su visto bueno.
+3. `creador-contenido`, solo en el último de cada fase: ideas de mejora. Se proponen a la persona, no se implementan sin su visto bueno.
 4. Corrige los problemas reales y resume a la persona lo que se descarta.
-5. `git`: commits, `CHANGELOG.md` y subida de la rama. Nunca con hallazgos graves de `seguridad` abiertos.
+5. `git`: commits, `CHANGELOG.md`, subida de la rama y texto del pull request. Nunca con hallazgos graves de `seguridad` abiertos.
 
 No los lances en cada edición: gastan mucho.
