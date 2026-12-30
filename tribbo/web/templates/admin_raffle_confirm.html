@@ -1,0 +1,24 @@
+{% extends "panel_base.html" %}
+{% set heading = {"sacar": "Sacar ganador", "cancelar": "Cancelar sorteo", "repetir": "Repetir ganador"}[action] %}
+{% block title %}{{ heading }}: {{ raffle.prize }} | Tribbo{% endblock %}
+{% block panel %}
+<h1>{{ heading }}</h1>
+<p class="state">{{ raffle.prize }}</p>
+{% if action == "sacar" %}
+<p>El sorteo se cierra ahora, sin esperar a su hora, y ya no se podrá participar.</p>
+<p>Participantes: {{ entries }}. Ganadores previstos: {{ raffle.winners }}. Salen al azar entre quienes cumplan los requisitos y el resultado se anuncia en Discord.</p>
+{% if not entries %}<p class="warning">Todavía no participa nadie: se quedará sin ganador.</p>{% endif %}
+{% elif action == "cancelar" %}
+<p>El sorteo se cierra sin ganador y no se puede volver a abrir. El mensaje de Discord se actualizará.</p>
+<p>Participantes: {{ entries }}.</p>
+{% else %}
+<p>El premio deja de ser de {{ winner }} y sale otra persona al azar entre quienes participan y todavía no han salido. Se anuncia en Discord y no se puede deshacer.</p>
+{% if draw.claimed_at %}<p class="warning">Ojo: el premio ya está reclamado.</p>{% endif %}
+<p>Si no queda nadie que pueda ganar, no cambia nada.</p>
+{% endif %}
+<form class="actions" method="post" action="/admin/sorteos/{{ raffle.id }}/{{ action }}{% if draw %}/{{ draw.id }}{% endif %}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="button" type="submit">{{ heading }}</button>
+  <a href="/admin/sorteos/{{ raffle.id }}">Volver al sorteo</a>
+</form>
+{% endblock %}

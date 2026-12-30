@@ -1,9 +1,11 @@
 """Entradas y salidas del servidor."""
 
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tribbo.core.models import MemberEvent
@@ -15,9 +17,9 @@ async def record(
     session: AsyncSession, *, member_id: int, kind: Literal["join", "leave"], occurred_at: datetime
 ) -> None:
     """Repetir el mismo evento no lo duplica: el bot reintenta si no le llega la respuesta."""
-    event = {"member_id": member_id, "kind": kind, "occurred_at": occurred_at}
-    if await session.scalar(select(MemberEvent.id).filter_by(**event)) is None:
-        session.add(MemberEvent(**event))
+    with suppress(IntegrityError):
+        async with session.begin_nested():
+            session.add(MemberEvent(member_id=member_id, kind=kind, occurred_at=occurred_at))
 
 
 async def delete_expired(session: AsyncSession, now: datetime | None = None) -> int:

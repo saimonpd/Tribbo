@@ -9,6 +9,7 @@ import discord
 from discord.ext import commands
 
 from tribbo.bot.api import ApiError, ServerSettings, retry
+from tribbo.bot.errors import DISCORD_ERRORS, describe
 from tribbo.bot.greetings import greet
 
 if TYPE_CHECKING:
@@ -24,7 +25,12 @@ class Welcome(commands.Cog):
         self.bot = bot
         # Un dict en vez de un set para saludar en orden de llegada.
         self._waiting: dict[int, None] = {}
-        self._timer_running = False
+        self._timer: asyncio.Task[None] | None = None
+
+    def stop_waiting(self) -> None:
+        """Al apagar no se espera a que venza el temporizador: saluda `cog_unload`."""
+        if self._timer is not None:
+            self._timer.cancel()
 
     async def cog_unload(self) -> None:
         # Al apagar no se deja a nadie sin saludo.
@@ -70,9 +76,8 @@ class Welcome(commands.Cog):
         """Da el rol y apunta a la persona para el próximo saludo."""
         self.bot.run_in_background(self._give_role(member))
         self._waiting[member.id] = None
-        if not self._timer_running:
-            self._timer_running = True
-            self.bot.run_in_background(self._greet_later())
+        if self._timer is None:
+            self._timer = self.bot.run_in_background(self._greet_later())
 
     async def _give_role(self, member: discord.Member) -> None:
         try:
@@ -84,8 +89,8 @@ class Welcome(commands.Cog):
             logger.error("Alguien se queda sin rol de bienvenida: %s", error)
         except discord.Forbidden:
             logger.error("El bot no puede dar el rol de bienvenida: revisa el orden de los roles")
-        except discord.HTTPException as error:  # por ejemplo, si ya se ha ido
-            logger.warning("No se ha dado el rol de bienvenida (código %s)", error.code)
+        except DISCORD_ERRORS as error:  # por ejemplo, si ya se ha ido
+            logger.warning("No se ha dado el rol de bienvenida (%s)", describe(error))
 
     async def _greet_later(self) -> None:
         try:
@@ -96,7 +101,7 @@ class Welcome(commands.Cog):
             self._waiting.clear()
             return
         finally:
-            self._timer_running = False
+            self._timer = None  # desde aquí ya no se puede cortar: el saludo está saliendo
         await self._greet(settings)
 
     async def _greet(self, settings: ServerSettings) -> None:
@@ -118,5 +123,5 @@ class Welcome(commands.Cog):
         )
         try:
             await channel.send(text, allowed_mentions=mentions, view=self.bot.alerts_view)
-        except discord.HTTPException as error:
-            logger.error("No se ha enviado el saludo (código %s)", error.code)
+        except DISCORD_ERRORS as error:
+            logger.error("No se ha enviado el saludo (%s)", describe(error))

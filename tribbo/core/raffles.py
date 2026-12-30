@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,8 @@ from tribbo.core import audit, bot_tasks
 from tribbo.core.members import Member
 from tribbo.core.models import Raffle, RaffleDraw, RaffleEntry
 
+# Se borran con sus participantes al año de acabar.
+RETENTION = timedelta(days=365)
 MAX_PRIZE = 200
 MAX_DESCRIPTION = 1000
 MIN_DURATION = timedelta(minutes=1)
@@ -50,7 +52,8 @@ class RaffleData:
             raise RaffleError("Puede haber entre 1 y 10 ganadores.")
         if self.claim_hours is not None and not 1 <= self.claim_hours <= 168:
             raise RaffleError("El plazo para reclamar va de 1 a 168 horas.")
-        if not MIN_DURATION <= self.ends_at - now <= MAX_DURATION:
+        # Un minuto de margen: «60 días» no debe fallar por lo que tarda la petición.
+        if not MIN_DURATION <= self.ends_at - now <= MAX_DURATION + timedelta(minutes=1):
             raise RaffleError("El sorteo debe durar entre 1 minuto y 60 días.")
         return vars(self) | {"prize": prize, "description": description}
 
@@ -112,7 +115,9 @@ async def cancel(
     session: AsyncSession, raffle_id: int, *, actor_id: int, source: audit.Source
 ) -> None:
     raffle = await find(session, raffle_id, lock=True)
-    _require_open(raffle)
+    # También los cerrados: si Discord falla, pueden quedarse un rato esperando ganador.
+    if raffle.status not in {"open", "closed"}:
+        raise RaffleError("Este sorteo ya ha terminado.")
     raffle.status = "cancelled"
     _record(session, "raffle.cancel", raffle, actor_id, source)
     bot_tasks.add(session, "raffle.refresh", raffle_id=raffle.id)
@@ -145,6 +150,14 @@ async def close(
     _require_open(raffle)
     raffle.status = "closed"
     _record(session, "raffle.close", raffle, actor_id, source)
+    bot_tasks.add(session, "raffle.refresh", raffle_id=raffle.id)
+
+
+async def publish_unfinished(session: AsyncSession) -> None:
+    """Al elegir canal, los sorteos creados sin él también tienen que salir."""
+    query = select(Raffle.id).where(Raffle.status.in_(("open", "closed")))
+    for raffle_id in await session.scalars(query):
+        bot_tasks.add(session, "raffle.refresh", raffle_id=raffle_id)
 
 
 async def candidates(session: AsyncSession, raffle_id: int) -> list[int]:
@@ -209,7 +222,7 @@ async def claim(session: AsyncSession, raffle_id: int, member_id: int) -> None:
     )
     draw = await session.scalar(query.with_for_update())
     if draw is None:
-        raise RaffleError("Este premio no es tuyo. ¡Más suerte la próxima vez!")
+        raise RaffleError("Este premio no es tuyo, así que no puedes reclamarlo.")
     if draw.claimed_at is not None:
         raise RaffleError("Ya habías reclamado este premio.")
     if draw.claim_until is not None and draw.claim_until <= now:
@@ -234,6 +247,15 @@ async def unclaimed(session: AsyncSession, now: datetime) -> list[RaffleDraw]:
         RaffleDraw.replaced_at.is_(None),
     )
     return list(await session.scalars(query))
+
+
+async def delete_expired(session: AsyncSession, now: datetime | None = None) -> int:
+    limit = (now or datetime.now(UTC)) - RETENTION
+    old = select(Raffle.id).where(Raffle.ends_at < limit)
+    for table in (RaffleEntry, RaffleDraw):
+        await session.execute(delete(table).where(table.raffle_id.in_(old)))
+    result = await session.execute(delete(Raffle).where(Raffle.ends_at < limit))
+    return result.rowcount
 
 
 async def find_draw(session: AsyncSession, draw_id: int) -> RaffleDraw:

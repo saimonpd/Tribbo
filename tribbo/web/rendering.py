@@ -9,9 +9,11 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from tribbo.core.members import Member, is_admin
+from tribbo.web import dates
 
 FOLDER = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=FOLDER / "templates")
+templates.env.filters.update(fecha=dates.readable, iso=dates.machine)
 
 
 @dataclass(eq=False)

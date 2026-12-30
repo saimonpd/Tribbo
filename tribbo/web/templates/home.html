@@ -6,7 +6,7 @@
   <div class="intro">
     {% if member %}
     <h1>Hola, {{ member.name }}</h1>
-    <p>Ya estás en la tribu de {{ channel }}. Los sorteos y los directos llegarán aquí muy pronto.</p>
+    <p>Ya estás en la tribu de {{ channel }}. Los directos llegarán aquí muy pronto.</p>
     {% if can_manage %}<a class="button" href="/admin">Ir al panel</a>{% endif %}
     {% else %}
     <h1>Aquí se junta la tribu de {{ channel }}</h1>
@@ -17,12 +17,15 @@
   </div>
   {% include "_wordmark.html" %}
 </div>
+<section class="band now" aria-labelledby="sorteos">
+  <h2 id="sorteos">Sorteos</h2>
+  <div>
+    <p>Participa desde Discord con un botón. Hay sorteos para todo el servidor y otros solo para subs.</p>
+    <a class="button" href="/sorteos">Ver los sorteos</a>
+  </div>
+</section>
 <section class="coming" aria-labelledby="preparando">
   <h2 id="preparando">Lo que estamos preparando</h2>
-  <div class="band">
-    <h3>Sorteos</h3>
-    <p>Podrás apuntarte con un botón, desde Discord o desde aquí. Habrá sorteos para todo el servidor y otros solo para subs.</p>
-  </div>
   <div class="band">
     <h3>Directos</h3>
     <p>Cuando {{ channel }} esté en directo, podrás verlo sin salir de la web.</p>

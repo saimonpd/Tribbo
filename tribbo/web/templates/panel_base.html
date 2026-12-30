@@ -5,7 +5,7 @@
   <ul class="sections">
     <li><a href="/admin"{% if request.url.path == "/admin" %} aria-current="page"{% endif %}>Resumen</a></li>
     {% for section in sections %}
-    <li><a href="{{ section.path }}"{% if request.url.path == section.path %} aria-current="page"{% endif %}>{{ section.name }}</a></li>
+    <li><a href="{{ section.path }}"{% if request.url.path == section.path %} aria-current="page"{% elif request.url.path.startswith(section.path ~ "/") %} aria-current="true"{% endif %}>{{ section.name }}</a></li>
     {% endfor %}
   </ul>
 </nav>
