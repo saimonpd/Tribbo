@@ -56,7 +56,8 @@ async def test_a_cut_shorter_than_30_minutes_is_not_announced_again(at, saved, g
     await at(11, None)
     back = 10 + gap
     await at(back, live("b", START + timedelta(minutes=back)))
-    assert (await saved())[1] == announcements
+    found, count = await saved()
+    assert (count, found[1].is_resumed) == (announcements, announcements == 1)
 
 
 async def test_change_of_stream_between_two_checks(at, saved):
@@ -79,6 +80,7 @@ async def test_no_late_announcements(at, saved):
     await at(61, live())
     found, announcements = await saved()
     assert (len(found), found[0].announced_at, announcements) == (1, None, 0)
+    assert found[0].is_resumed is False
 
 
 def twitch(settings, streams_response, token_status=200):

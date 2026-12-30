@@ -1,11 +1,11 @@
 {# El directo en marcha. Nada de Twitch se carga hasta que se pide, porque pone sus cookies. #}
-<div class="watch" id="reproductor" tabindex="-1">
+<div class="watch" id="reproductor" tabindex="-1" role="region" aria-label="Reproductor">
   {% set twitch = "https://www.twitch.tv/" ~ channel %}
   {% if player and watching %}
   <div class="player">
     <iframe src="{{ player }}" title="Directo de {{ channel }} en Twitch" allowfullscreen loading="lazy"></iframe>
   </div>
-  <p class="player-only">El reproductor es de Twitch y pone sus propias cookies. <a href="{{ request.url.path }}">Cerrar el reproductor</a></p>
+  <p class="player-only">El reproductor es de Twitch y pone sus propias cookies. <a href="{{ request.url.path }}#reproductor">Cerrar el reproductor</a></p>
   <p class="player-only"><a href="{{ twitch }}">Ver el directo en Twitch</a></p>
   <a class="button narrow-only" href="{{ twitch }}">Ver el directo en Twitch</a>
   {% elif player %}

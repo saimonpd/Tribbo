@@ -67,6 +67,7 @@ async def _start(session: AsyncSession, live: LiveStream, now: datetime) -> Stre
         game=live.game,
         started_at=live.started_at,
         last_seen_at=now,
+        is_resumed=resumed,
     )
     session.add(stream)
     if not resumed and now - live.started_at < LATE:
