@@ -154,6 +154,7 @@ class RaffleDraw(Base):
     drawn_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # Vacío si lo sacó el sistema al acabar el plazo.
     drawn_by: Mapped[int | None] = mapped_column(BigInteger)
+    # Vacío hasta que el bot lo anuncia, o si el sorteo no tiene plazo.
     claim_until: Mapped[datetime | None] = mapped_column(UtcDateTime)
     claimed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # Con fecha, el premio pasó a otra persona.

@@ -104,9 +104,15 @@ async def create(
 async def edit(session: AsyncSession, raffle_id: int, data: RaffleData, *, actor_id: int) -> Raffle:
     raffle = await find(session, raffle_id, lock=True)
     _require_open(raffle)
+    changes = {}
     for name, value in data.validated(datetime.now(UTC)).items():
-        setattr(raffle, name, value)
-    _record(session, "raffle.edit", raffle, actor_id, "web")
+        before = getattr(raffle, name)
+        if before != value:
+            setattr(raffle, name, value)
+            changes[name] = {"before": _plain(before), "after": _plain(value)}
+    if not changes:
+        return raffle
+    _record(session, "raffle.edit", raffle, actor_id, "web", changes=changes)
     bot_tasks.add(session, "raffle.refresh", raffle_id=raffle.id)
     return raffle
 
@@ -143,11 +149,21 @@ async def join(
 
 
 async def close(
-    session: AsyncSession, raffle_id: int, *, actor_id: int | None, source: audit.Source
+    session: AsyncSession,
+    raffle_id: int,
+    *,
+    actor_id: int | None,
+    source: audit.Source,
+    due: datetime | None = None,
 ) -> None:
-    """Deja de admitir participantes. Falta sacar ganador."""
+    """Deja de admitir participantes. Falta sacar ganador.
+
+    Con `due`, solo si ya ha llegado su hora: un admin ha podido ampliarla hace un instante.
+    """
     raffle = await find(session, raffle_id, lock=True)
     _require_open(raffle)
+    if due is not None and raffle.ends_at > due:
+        raise RaffleError("A este sorteo le han ampliado el plazo.")
     raffle.status = "closed"
     _record(session, "raffle.close", raffle, actor_id, source)
     bot_tasks.add(session, "raffle.refresh", raffle_id=raffle.id)
@@ -158,6 +174,37 @@ async def publish_unfinished(session: AsyncSession) -> None:
     query = select(Raffle.id).where(Raffle.status.in_(("open", "closed")))
     for raffle_id in await session.scalars(query):
         bot_tasks.add(session, "raffle.refresh", raffle_id=raffle_id)
+
+    # Premios con plazo que nadie sabe que ha ganado.
+    query = (
+        select(RaffleDraw)
+        .join(Raffle, Raffle.id == RaffleDraw.raffle_id)
+        .where(
+            Raffle.claim_hours.is_not(None),
+            RaffleDraw.claim_until.is_(None),
+            RaffleDraw.claimed_at.is_(None),
+            RaffleDraw.replaced_at.is_(None),
+        )
+        .order_by(RaffleDraw.id)
+    )
+    unannounced: dict[int, list[int]] = {}
+    for draw in await session.scalars(query):
+        unannounced.setdefault(draw.raffle_id, []).append(draw.id)
+    for raffle_id, draw_ids in unannounced.items():
+        bot_tasks.add(session, "raffle.refresh", raffle_id=raffle_id)
+        bot_tasks.add(session, "raffle.winners", raffle_id=raffle_id, draw_ids=draw_ids)
+
+
+async def announced(session: AsyncSession, raffle_id: int, draw_ids: list[int]) -> None:
+    """El bot ya ha avisado a estas personas: ahora empieza su plazo para reclamar."""
+    raffle = await find(session, raffle_id, lock=True)
+    if raffle.claim_hours is None:
+        return
+    until = datetime.now(UTC) + timedelta(hours=raffle.claim_hours)
+    for draw in await draws(session, raffle_id):
+        if draw.id in draw_ids and draw.claim_until is None and draw.replaced_at is None:
+            draw.claim_until = until
+    bot_tasks.add(session, "raffle.refresh", raffle_id=raffle_id)
 
 
 async def candidates(session: AsyncSession, raffle_id: int) -> list[int]:
@@ -193,11 +240,17 @@ async def replace_winner(
     *,
     actor_id: int | None,
     source: audit.Source,
+    even_if_claimed: bool = False,
 ) -> None:
-    """Pasa el premio a otra persona, o a nadie si no queda quien pueda ganar."""
+    """Pasa el premio a otra persona, o a nadie si no queda quien pueda ganar.
+
+    `even_if_claimed`: quien lo pide ya sabía que estaba reclamado.
+    """
     draw = await find_draw(session, draw_id)
     if draw.replaced_at is not None:
         raise RaffleError("Ese premio ya pasó a otra persona.")
+    if draw.claimed_at is not None and not even_if_claimed:
+        raise RaffleError("Acaban de reclamar ese premio. Revisa el sorteo antes de repetirlo.")
     raffle = await find(session, draw.raffle_id, lock=True)
     draw.replaced_at = datetime.now(UTC)
     new = [] if member_id is None else [member_id]
@@ -268,15 +321,10 @@ async def find_draw(session: AsyncSession, draw_id: int) -> RaffleDraw:
 async def _add_draws(
     session: AsyncSession, raffle: Raffle, member_ids: list[int], actor_id: int | None
 ) -> None:
-    now = datetime.now(UTC)
-    until = now + timedelta(hours=raffle.claim_hours) if raffle.claim_hours else None
+    # `claim_until` queda vacío hasta que el bot lo anuncie: ver `announced`.
     new = [
         RaffleDraw(
-            raffle_id=raffle.id,
-            member_id=member_id,
-            drawn_at=now,
-            drawn_by=actor_id,
-            claim_until=until,
+            raffle_id=raffle.id, member_id=member_id, drawn_at=datetime.now(UTC), drawn_by=actor_id
         )
         for member_id in member_ids
     ]
@@ -289,6 +337,11 @@ async def _add_draws(
 def _require_open(raffle: Raffle) -> None:
     if raffle.status != "open":
         raise RaffleError("Este sorteo ya no está abierto.")
+
+
+def _plain(value: object) -> object:
+    """Las fechas, como texto para poder guardarlas en JSON."""
+    return value.astimezone(UTC).isoformat() if isinstance(value, datetime) else value
 
 
 def _as_text(ids: list[int]) -> list[str]:

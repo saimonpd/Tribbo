@@ -351,12 +351,19 @@ async def confirm_redraw(
 
 @router.post("/{raffle_id:int}/repetir/{draw_id:int}", dependencies=PostOnly)
 async def redraw(
-    request: Request, member: Admin, discord: Discord, raffle_id: int, draw_id: int
+    request: Request,
+    member: Admin,
+    discord: Discord,
+    raffle_id: int,
+    draw_id: int,
+    claimed: Annotated[str, Form()] = "",
 ) -> Response:
     _, _, draws = await load(request, raffle_id)
     find_draw(draws, draw_id)  # la tirada tiene que ser de este sorteo
     try:
-        await request.app.state.raffles.redraw(draw_id, actor_id=member.id, source="web")
+        await request.app.state.raffles.redraw(
+            draw_id, actor_id=member.id, source="web", even_if_claimed=bool(claimed)
+        )
     except RaffleError as error:
         return await detail_page(
             request, member, discord, raffle_id, status=409, failure=str(error)

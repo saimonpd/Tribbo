@@ -14,6 +14,7 @@ from tribbo.bot.audit import Audit
 from tribbo.bot.raffle_commands import RaffleCommands
 from tribbo.bot.raffles import Raffles
 from tribbo.bot.stats import Stats
+from tribbo.bot.streams import Streams
 from tribbo.bot.tasks import Tasks
 from tribbo.bot.welcome import Welcome
 from tribbo.core.config import Settings
@@ -51,9 +52,18 @@ class TribboBot(commands.Bot):
         self.add_view(self.alerts_view)
         guild = discord.Object(self.config.discord_guild_id)
         raffles = Raffles(self)
+        streams = Streams(self)
         # Cada función que recibe tareas de la API añade aquí las suyas.
-        tasks = Tasks(self, raffles.task_handlers)
-        cogs = (Welcome(self), Audit(self), raffles, RaffleCommands(self), tasks, Stats(self))
+        tasks = Tasks(self, raffles.task_handlers | streams.task_handlers)
+        cogs = (
+            Welcome(self),
+            Audit(self),
+            raffles,
+            RaffleCommands(self),
+            streams,
+            tasks,
+            Stats(self),
+        )
         for cog in cogs:
             await self.add_cog(cog, guild=guild)
         if self._sync_commands:

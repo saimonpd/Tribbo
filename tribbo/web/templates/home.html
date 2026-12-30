@@ -2,11 +2,19 @@
 {% block body_class %}home{% endblock %}
 {% block brand %}{% endblock %}
 {% block content %}
+{% if stream %}
+<section class="live" aria-labelledby="ahora">
+  <h2 id="ahora">En directo ahora</h2>
+  <p class="live-title">{{ stream.title or "Directo sin título" }}</p>
+  {% if stream.game %}<p>Jugando a {{ stream.game }}</p>{% endif %}
+  {% include "_player.html" %}
+</section>
+{% endif %}
 <div class="hero">
   <div class="intro">
     {% if member %}
     <h1>Hola, {{ member.name }}</h1>
-    <p>Ya estás en la tribu de {{ channel }}. Los directos llegarán aquí muy pronto.</p>
+    <p>Ya estás en la tribu de {{ channel }}. Aquí tienes los sorteos y los directos.</p>
     {% if can_manage %}<a class="button" href="/admin">Ir al panel</a>{% endif %}
     {% else %}
     <h1>Aquí se junta la tribu de {{ channel }}</h1>
@@ -24,15 +32,18 @@
     <a class="button" href="/sorteos">Ver los sorteos</a>
   </div>
 </section>
-<section class="coming" aria-labelledby="preparando">
-  <h2 id="preparando">Lo que estamos preparando</h2>
+<section class="coming" aria-labelledby="cuando-empiece">
+  <h2 id="cuando-empiece">Cuando empiece el directo</h2>
   <div class="band">
     <h3>Directos</h3>
-    <p>Cuando {{ channel }} esté en directo, podrás verlo sin salir de la web.</p>
+    <div>
+      <p>Cuando {{ channel }} esté en directo, lo verás arriba del todo en esta página y en Directos.</p>
+      <a class="button" href="/directos">Ir a Directos</a>
+    </div>
   </div>
   <div class="band">
     <h3>Avisos</h3>
-    <p>Un mensaje en Discord cuando empiece el directo, solo si tú quieres. Podrás activarlos y desactivarlos con un botón.</p>
+    <p>Un mensaje en Discord, solo si tú quieres. Pulsa «Activar/desactivar avisos» en el mensaje de bienvenida o en cualquier aviso de directo.</p>
   </div>
 </section>
 {% endblock %}

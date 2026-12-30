@@ -15,6 +15,9 @@ FAILED = "No hemos podido cambiar tus avisos. Prueba otra vez en un minuto."
 TOO_FAST = "Vas muy deprisa. Espera unos segundos y prueba otra vez."
 NOT_ALLOWED = "No tenemos permiso para cambiar tus avisos. Díselo a alguien de moderación."
 
+LABEL = "Activar/desactivar avisos"
+CUSTOM_ID = "tribbo:stream-alerts"
+
 # El límite de Discord para cambiar roles es común a todo el servidor: nadie debe gastarlo.
 WAIT_SECONDS = 5
 
@@ -27,11 +30,7 @@ class AlertsView(discord.ui.View):
         self._role_id = role_id
         self._last_press: dict[int, float] = {}
 
-    @discord.ui.button(
-        label="Activar/desactivar avisos",
-        style=discord.ButtonStyle.secondary,
-        custom_id="tribbo:stream-alerts",
-    )
+    @discord.ui.button(label=LABEL, style=discord.ButtonStyle.secondary, custom_id=CUSTOM_ID)
     async def toggle(
         self, interaction: discord.Interaction, _button: discord.ui.Button["AlertsView"]
     ) -> None:
@@ -69,3 +68,8 @@ class AlertsView(discord.ui.View):
             logger.warning("No se ha cambiado el rol de avisos (%s)", describe(error))
             return FAILED
         return ALERTS_OFF if has_role else ALERTS_ON
+
+
+def alerts_button() -> discord.ui.Button[discord.ui.View]:
+    """El mismo botón, para un mensaje que lleve más. Lo atiende `AlertsView`."""
+    return discord.ui.Button(label=LABEL, style=discord.ButtonStyle.secondary, custom_id=CUSTOM_ID)

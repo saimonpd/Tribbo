@@ -32,7 +32,7 @@ async def test_hidden_from_who_cannot_manage_messages(server):
     assert data["default_member_permissions"] == discord.Permissions(manage_messages=True).value
     assert [option["name"] for option in data["options"]] == [
         "crear",
-        "cerrar",
+        "sacar",
         "cancelar",
         "repetir",
     ]
@@ -105,7 +105,7 @@ async def test_create_errors(server, api, status, text):
 @pytest.mark.parametrize(
     ("name", "options", "path"),
     [
-        ("cerrar", {}, "/raffles/7/draw"),
+        ("sacar", {}, "/raffles/7/draw"),
         ("cancelar", {}, "/raffles/7/cancel"),
         ("repetir", {"persona": "3"}, "/draws/3/redraw"),
     ],
@@ -120,7 +120,8 @@ async def test_actions_need_confirmation(server, api, name, options, path):
     assert api.raffle_calls == []
 
     await confirm(server, question)
-    assert api.raffle_calls == [(path, ACTOR)]
+    sent = ACTOR | ({"even_if_claimed": False} if name == "repetir" else {})
+    assert api.raffle_calls == [(path, sent)]
     working, result = server.answers[-2:]
     assert (working["content"], working["components"]) == (commands.WORKING, [])
     assert result["content"] not in {commands.WORKING, commands.UNSURE}
@@ -143,7 +144,7 @@ async def test_a_closed_raffle_waiting_for_a_winner_can_be_cancelled(server, api
 async def test_the_api_has_the_last_word(server, api, status, text):
     api.raffles[7] = raffle()
     api.refuse("/raffles/7/draw", status)
-    await server.command("cerrar", sorteo="7")
+    await server.command("sacar", sorteo="7")
     await confirm(server, server.answers[-1])
     assert last(server) == text
 
@@ -165,9 +166,9 @@ async def test_confirmation_expires(server, api):
 @pytest.mark.parametrize(
     ("name", "options", "text"),
     [
-        ("cerrar", {"sorteo": "la taza"}, commands.CHOOSE_RAFFLE),
+        ("sacar", {"sorteo": "la taza"}, commands.CHOOSE_RAFFLE),
         ("cancelar", {"sorteo": "../7"}, commands.CHOOSE_RAFFLE),
-        ("cerrar", {"sorteo": "7"}, commands.NOT_OPEN),
+        ("sacar", {"sorteo": "7"}, commands.NOT_OPEN),
         ("cancelar", {"sorteo": "7"}, commands.FINISHED),
         ("repetir", {"sorteo": "7", "persona": "1"}, commands.CHOOSE_WINNER),  # ya no lo tiene
         ("repetir", {"sorteo": "7", "persona": "Ana"}, commands.CHOOSE_WINNER),
@@ -194,11 +195,11 @@ async def test_raffle_autocomplete(server, api):
         3: raffle(3, prize="Taza", status="drawn"),
         4: raffle(4, status="closed"),
     }
-    await server.command("cerrar", sorteo="", focused="sorteo")
+    await server.command("sacar", sorteo="", focused="sorteo")
     assert choices(server) == {"2": "n.º 2 · Camiseta", "1": "n.º 1 · Taza"}
     await server.command("cancelar", sorteo="", focused="sorteo")
     assert list(choices(server)) == ["4", "2", "1"]
-    await server.command("cerrar", sorteo="cami", focused="sorteo")
+    await server.command("sacar", sorteo="cami", focused="sorteo")
     assert list(choices(server)) == ["2"]
     await server.command("repetir", sorteo="", focused="sorteo")
     assert list(choices(server)) == ["3"]
@@ -214,7 +215,7 @@ async def test_winner_autocomplete(server, api):
 
 async def test_autocomplete_is_empty_when_the_api_fails(server, api):
     api.down = True
-    await server.command("cerrar", sorteo="", focused="sorteo")
+    await server.command("sacar", sorteo="", focused="sorteo")
     assert choices(server) == {}
     await server.command("repetir", sorteo="7", persona="", focused="persona")
     assert choices(server) == {}

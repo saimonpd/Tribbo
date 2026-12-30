@@ -14,6 +14,7 @@ API = "https://discord.com/api/v10"
 UNKNOWN_MEMBER = 10007
 # Quitar un rol en Discord tarda como mucho esto en notarse en la web.
 CACHE_SECONDS = 30
+NAME_CACHE_SECONDS = 60 * 60
 # Espera tras un aviso de límite si Discord no dice cuánto.
 DEFAULT_WAIT_SECONDS = 5
 
@@ -61,6 +62,14 @@ class DiscordError(Exception):
     """Discord no responde o rechaza la petición. Nunca incluye claves ni datos."""
 
 
+class RateLimitedError(DiscordError):
+    """Discord pide esperar `seconds` antes de seguir."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("en espera por límite de peticiones")
+        self.seconds = seconds
+
+
 class DiscordClient:
     def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
         self._settings = settings
@@ -68,6 +77,7 @@ class DiscordClient:
         # Caducidad y miembro, o None si no está en el servidor.
         self._members: dict[int, tuple[float, Member | None]] = {}
         self._blocked_until = 0.0
+        self._names: dict[int, tuple[float, str | None]] = {}
 
     def authorize_url(self, state: str) -> str:
         query = {
@@ -135,6 +145,18 @@ class DiscordClient:
         self._members[user_id] = (now + CACHE_SECONDS, member)
         return member
 
+    async def get_name(self, user_id: int) -> str | None:
+        """Solo para enseñarlo: se recuerda más que los roles. `None` si no está en el servidor."""
+        now = time.monotonic()
+        cached = self._names.get(user_id)
+        if cached and cached[0] > now:
+            return cached[1]
+        member = await self.get_member(user_id)
+        self._names = {k: v for k, v in self._names.items() if v[0] > now}
+        name = member.name if member else None
+        self._names[user_id] = (now + NAME_CACHE_SECONDS, name)
+        return name
+
     async def get_channels(self) -> list[Channel]:
         """Canales de texto y de anuncios, en el orden en que se ven en Discord."""
         channels = [c for c in await self._get_guild("/channels") if c["type"] in TEXT_CHANNELS]
@@ -178,14 +200,16 @@ class DiscordClient:
 
     async def _request(self, method: str, path: str, **options: Any) -> httpx.Response:
         # Insistir tras un aviso de límite puede acabar con la IP bloqueada, también para el bot.
-        if time.monotonic() < self._blocked_until:
-            raise DiscordError("en espera por límite de peticiones")
+        if (wait := self._blocked_until - time.monotonic()) > 0:
+            raise RateLimitedError(wait)
         try:
             response = await self._http.request(method, f"{API}{path}", **options)
         except httpx.HTTPError as error:
             raise DiscordError(f"sin respuesta ({type(error).__name__})") from None
         if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
-            self._blocked_until = time.monotonic() + self._retry_after(response)
+            wait = self._retry_after(response)
+            self._blocked_until = time.monotonic() + wait
+            raise RateLimitedError(wait)
         return response
 
     @staticmethod

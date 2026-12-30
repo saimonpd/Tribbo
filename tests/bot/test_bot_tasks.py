@@ -142,6 +142,6 @@ async def test_shutting_down_lets_the_current_task_finish(server, api, clock):
     assert api.finished == [task_id]
 
 
-async def test_raffle_tasks_are_registered(server):
+async def test_every_task_is_registered(server):
     tasks: Tasks = server.bot.get_cog("Tasks")
-    assert set(tasks._handlers) == {"raffle.refresh", "raffle.winners"}
+    assert set(tasks._handlers) == {"raffle.refresh", "raffle.winners", "stream.live"}

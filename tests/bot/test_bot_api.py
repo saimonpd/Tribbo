@@ -88,8 +88,11 @@ async def test_raffles_work_with_the_real_api(settings, sessions):
         [draw] = raffle.current_draws
         assert (draw.member_id, draw.claimed_at) == (BIG_ID, None)
         with pytest.raises(ApiError, match="409") as refused:
-            await api.redraw(draw.id, MODERATOR)
+            await api.redraw(draw.id, MODERATOR, even_if_claimed=False)
         assert "No queda nadie" in refused.value.detail
+        assert draw.claim_until is None  # el plazo empieza al anunciarlo
+        await api.confirm_announcement(1, [draw.id])
+        assert (await api.get_raffle(1)).draws[0].claim_until is not None
         await api.claim_prize(1, BIG_ID)
         await api.cancel_raffle(2, MODERATOR)
         assert [r.status for r in await api.get_raffles()] == ["cancelled", "drawn"]

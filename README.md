@@ -2,7 +2,7 @@
 
 Bot de Discord y web para la comunidad de un creador de contenido de Twitch: bienvenida, sorteos, avisos de directos, auditoría y panel de administración.
 
-**Estado:** fase 4 de 8. Funcionan la web, el login, el bot y los sorteos; aún no hay directos.
+**Estado:** fase 5 de 8. Funcionan la web, el login, el bot, los sorteos y los directos; falta completar el panel.
 
 ## Con qué está hecho
 

@@ -16,8 +16,8 @@ async def member_names(discord: DiscordClient, member_ids: list[int]) -> dict[in
     names = {member_id: unnamed(UNKNOWN, member_id) for member_id in member_ids}
     for member_id in names:
         try:
-            member = await discord.get_member(member_id)
+            name = await discord.get_name(member_id)
         except DiscordError:
             break  # insistir solo haría esperar más a quien mira la página
-        names[member_id] = member.name if member else unnamed(GONE, member_id)
+        names[member_id] = name or unnamed(GONE, member_id)
     return names

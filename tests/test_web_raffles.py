@@ -261,8 +261,12 @@ async def test_draws_after_confirming(web, sessions, new_raffle):
     assert (raffle.status, winner.member_id, winner.drawn_by) == ("drawn", ANA, ADMIN)
     assert "Ganador sacado" in page
     assert "Marta" in page
-    assert "Sin reclamar. Tiene hasta el" in page
+    assert "Su plazo empieza cuando el bot lo anuncie" in page
     assert str(ANA) not in page
+    async with sessions.begin() as session:
+        await raffles.announced(session, raffle_id, [winner.id])
+    page = (await web.get(f"{PATH}/{raffle_id}")).text
+    assert "Sin reclamar. Tiene hasta el" in page
 
 
 async def test_draw_without_people_says_there_is_no_winner(web, new_raffle):
@@ -287,6 +291,7 @@ async def test_redraws_and_shows_who_left(web, fake, sessions, new_raffle):
     del fake.others[GONE]
     web_app = web._transport.app  # sin lo recordado, como pasados los 30 segundos
     web_app.state.discord._members.clear()
+    web_app.state.discord._names.clear()
     response = await post(web, path)
     assert response.status_code == 303
     page = (await web.get(response.headers["location"])).text

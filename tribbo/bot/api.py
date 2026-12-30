@@ -42,6 +42,7 @@ class ServerSettings:
     welcome_role_id: int | None
     welcome_message: str
     raffles_channel_id: int | None
+    streams_channel_id: int | None
 
 
 async def retry[T](call: Callable[[], Awaitable[T]]) -> T:
@@ -188,12 +189,18 @@ class ApiClient:
     async def cancel_raffle(self, raffle_id: int, actor_id: int) -> None:
         await self._act(f"/internal/raffles/{raffle_id}/cancel", actor_id)
 
-    async def redraw(self, draw_id: int, actor_id: int) -> None:
-        await self._act(f"/internal/draws/{draw_id}/redraw", actor_id)
+    async def confirm_announcement(self, raffle_id: int, draw_ids: list[int]) -> None:
+        """Desde este momento cuenta el plazo para reclamar."""
+        body = {"draw_ids": draw_ids}
+        await self._request("POST", f"/internal/raffles/{raffle_id}/announced", json=body)
 
-    async def _act(self, path: str, actor_id: int) -> None:
+    async def redraw(self, draw_id: int, actor_id: int, *, even_if_claimed: bool) -> None:
+        path = f"/internal/draws/{draw_id}/redraw"
+        await self._act(path, actor_id, even_if_claimed=even_if_claimed)
+
+    async def _act(self, path: str, actor_id: int, **options: bool) -> None:
         """Acción de moderación: la API comprueba si esa persona puede hacerla."""
-        await self._request("POST", path, json={"actor_id": str(actor_id)})
+        await self._request("POST", path, json={"actor_id": str(actor_id)} | options)
 
     async def _read_settings(self) -> ServerSettings:
         return _read(
@@ -203,6 +210,7 @@ class ApiClient:
                 welcome_role_id=_to_id(data["welcome_role_id"]),
                 welcome_message=data["welcome_message"],
                 raffles_channel_id=_to_id(data["raffles_channel_id"]),
+                streams_channel_id=_to_id(data["streams_channel_id"]),
             ),
         )
 
