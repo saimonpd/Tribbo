@@ -73,7 +73,9 @@ async def read_settings(session: Transaction) -> SettingsOut:
 
 @router.post("/members/events", status_code=status.HTTP_204_NO_CONTENT)
 async def add_member_event(event: MemberEventIn, session: Transaction) -> None:
-    member_events.record(session, **event.model_dump(mode="python"))
+    await member_events.record(
+        session, member_id=event.member_id, kind=event.kind, occurred_at=event.occurred_at
+    )
 
 
 @router.get("/audit/last")

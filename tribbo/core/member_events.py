@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tribbo.core.models import MemberEvent
@@ -11,12 +11,13 @@ from tribbo.core.models import MemberEvent
 RETENTION = timedelta(days=365)
 
 
-def record(
+async def record(
     session: AsyncSession, *, member_id: int, kind: Literal["join", "leave"], occurred_at: datetime
-) -> MemberEvent:
-    event = MemberEvent(member_id=member_id, kind=kind, occurred_at=occurred_at)
-    session.add(event)
-    return event
+) -> None:
+    """Repetir el mismo evento no lo duplica: el bot reintenta si no le llega la respuesta."""
+    event = {"member_id": member_id, "kind": kind, "occurred_at": occurred_at}
+    if await session.scalar(select(MemberEvent.id).filter_by(**event)) is None:
+        session.add(MemberEvent(**event))
 
 
 async def delete_expired(session: AsyncSession, now: datetime | None = None) -> int:

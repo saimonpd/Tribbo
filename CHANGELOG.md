@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+### Fase 3: el bot
+- Bienvenida con mensaje y rol. Si entra mucha gente de golpe, un solo saludo para todos.
+- Botón para activar o desactivar los avisos de directos.
+- Registro de las acciones de moderación, sin el contenido de los mensajes.
+- Ajustes en el panel: canales, rol y mensaje de bienvenida.
+
 ### Fase 2: base de datos, API y login
 - Conexión cifrada con Supabase y migraciones que se pueden deshacer.
 - Registro de auditoría, con borrado a los 90 días.
