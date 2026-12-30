@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+### Fase 7: puesta en marcha
+- Guía para instalar Tribbo en una máquina virtual con Ubuntu Server.
+- La web y el bot se encienden solos, con HTTPS en la red local.
+- Copia de seguridad diaria, con 14 días de historial y pasos para recuperarla.
+
 ### Fase 6: panel
 - Estadísticas de 7, 30 y 90 días: miembros, altas y bajas, cuánta gente se queda, sorteos, directos y avisos.
 - Registro de auditoría en frases claras, con filtros por acción, origen, persona y fecha.

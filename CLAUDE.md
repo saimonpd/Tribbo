@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Tribbo es un bot de Discord y una web para la comunidad de un creador de contenido de Twitch. Un solo servidor de Discord y un solo canal. Habla con la persona en español.
 
-**Estado:** fase 6 terminada: bot, web, sorteos, directos y panel completo. Sigue la puesta en marcha, fase 7. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
+**Estado:** fase 7 terminada: todo hecho y preparado para el servidor. Falta que la persona lo pruebe y lo instale. Las fases están en `README.md`. Actualiza esta línea en cada pull request.
 
 ## Normas de la persona
 - **No instalar nada en el portátil.** Las dependencias se añaden a `requirements.txt` con versión fija y solo se instalan dentro de `.venv`. Pregunta antes de ejecutar `pip`.
@@ -41,7 +41,8 @@ Decisiones que afectan a varias partes:
 - **Permisos:** se comprueban en la API en cada petición, según los roles de Discord (`Admin` y `CurrentMember` en `tribbo/api/auth.py`). Toda acción por POST lleva `verify_csrf`. Ocultar un botón no es un permiso.
 - **Base de datos:** Postgres en Supabase, en el esquema privado `tribbo` y no en `public`, que Supabase expone en su API. El esquema cambia solo con migraciones de Alembic. El MCP de Supabase es de lectura y apunta a desarrollo.
 - **Twitch:** `watch` (`tribbo/api/twitch.py`) consulta su API cada minuto y `tribbo/core/streams.py` decide si toca avisar. Se hace así porque los webhooks exigen HTTPS público y la web solo está en la red local. Quién es sub se sabe por el rol que da la integración de Twitch con Discord.
-- **Producción:** máquina virtual con Ubuntu Server en Proxmox, con dos servicios de systemd. Antes de abrir la web al resto de la red hace falta HTTPS con un certificado local: por HTTP se puede copiar la cookie de un admin.
+- **Producción:** máquina virtual con Ubuntu Server en Proxmox, con dos servicios de systemd, HTTPS local de Caddy y copias diarias (`deploy/`, `scripts/backup.py`, `docs/puesta-en-marcha.md`). Nunca por HTTP fuera de `localhost`: se podría copiar la cookie de un admin.
+- **Dependencias:** `requirements.txt` son las que elegimos; `requirements.lock`, las versiones exactas de todas, para el servidor. Si cambia una, se rehace el otro.
 
 ## Cuando algo falle
 - Busca la causa real antes de tocar nada, y arregla eso, no el síntoma.

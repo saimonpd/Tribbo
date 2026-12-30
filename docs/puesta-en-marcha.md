@@ -16,11 +16,7 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y git curl ca-certificates python3-venv postgresql-common
 ```
 
-**Python 3.13 o más nuevo.** Mira qué versión trae tu Ubuntu:
-```bash
-python3 --version
-```
-Si es más antigua, instala la 3.13 desde el repositorio [deadsnakes](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) y usa `python3.13` en el paso 3:
+**Python 3.13**, el mismo que en tu portátil. Ubuntu suele traer otra versión, así que se instala aparte, desde el repositorio [deadsnakes](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa):
 ```bash
 sudo add-apt-repository -y ppa:deadsnakes/ppa
 sudo apt install -y python3.13 python3.13-venv
@@ -39,7 +35,7 @@ pg_dump --version
 
 ```bash
 sudo useradd --system --home-dir /opt/tribbo --shell /usr/sbin/nologin tribbo
-sudo install -d -o tribbo -g tribbo -m 750 /opt/tribbo
+sudo install -d -o tribbo -g tribbo -m 755 /opt/tribbo
 sudo install -d -o tribbo -g tribbo -m 700 /var/backups/tribbo
 sudo -u tribbo git clone https://github.com/saimonpd/Tribbo.git /opt/tribbo
 cd /opt/tribbo
@@ -81,6 +77,7 @@ sudo -u tribbo .venv/bin/python -m tribbo.bot --sync
 
 ```bash
 sudo install -m 644 deploy/*.service deploy/*.timer /etc/systemd/system/
+sudo install -m 755 deploy/update.sh /usr/local/sbin/tribbo-update
 sudo systemctl daemon-reload
 sudo systemctl enable --now tribbo-api tribbo-bot tribbo-backup.timer
 systemctl status tribbo-api tribbo-bot
@@ -110,11 +107,10 @@ Abre <https://tribbo.home.arpa>, entra con Discord y mira el panel.
 
 **No abras puertos de tu router hacia esta máquina.** Tribbo está pensado para tu red.
 
-Si usas cortafuegos en la máquina, permite solo SSH y HTTPS desde tu red:
+Pon un cortafuegos que solo deje entrar desde tu red. Cambia `TU-RED/24` por la tuya; la ves con `ip route`. **Escribe bien la primera línea o te quedarás sin SSH**; si pasa, entra por la consola de Proxmox:
 ```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 443/tcp
-sudo ufw allow 80/tcp
+sudo ufw allow from TU-RED/24 to any port 22 proto tcp
+sudo ufw allow from TU-RED/24 to any port 80,443 proto tcp
 sudo ufw enable
 ```
 
@@ -126,21 +122,41 @@ sudo systemctl start tribbo-backup.service
 sudo ls -lh /var/backups/tribbo
 ```
 
-Están en la misma máquina que Tribbo. Añade la máquina virtual a las copias de Proxmox, a ser posible en otro disco.
+Están en la misma máquina que Tribbo. Añade la máquina virtual a las copias de Proxmox, a ser posible en otro disco. Esas copias incluyen tus claves y datos de la comunidad: cífralas y borra las antiguas.
 
-**Recuperar una copia.** Prueba antes en una base de datos vacía: la orden borra las tablas de Tribbo y pone las de la copia.
-```bash
-sudo systemctl stop tribbo-api tribbo-bot
-sudo -u tribbo pg_restore --clean --if-exists --no-owner \
-  --dbname "postgresql://USUARIO@SERVIDOR:5432/postgres?sslmode=require" \
-  /var/backups/tribbo/NOMBRE-DE-LA-COPIA.dump
-sudo systemctl start tribbo-api tribbo-bot
-```
-El usuario y el servidor están en la cadena de Supabase. Te pedirá la contraseña: no la escribas en la orden.
+**Recuperar una copia.** Las tablas actuales no se borran: se apartan, por si algo sale mal.
+
+1. Para Tribbo y elige la copia:
+   ```bash
+   sudo systemctl stop tribbo-api tribbo-bot
+   sudo ls /var/backups/tribbo
+   ```
+2. En Supabase, abre el **SQL Editor** de `tribo-prod` y aparta las tablas actuales:
+   ```sql
+   alter schema tribbo rename to tribbo_anterior;
+   ```
+3. Restaura la copia. El usuario y el servidor están en tu cadena de Supabase; la contraseña te la pide, no la escribas en la orden:
+   ```bash
+   cd /opt/tribbo
+   sudo -u tribbo pg_restore --single-transaction --exit-on-error --no-owner --no-privileges \
+     --dbname "postgresql://USUARIO@SERVIDOR:5432/postgres?sslmode=verify-full&sslrootcert=/opt/tribbo/certs/supabase-ca-2021.crt" \
+     /var/backups/tribbo/NOMBRE-DE-LA-COPIA.dump
+   ```
+4. Pon las tablas al día y enciende Tribbo:
+   ```bash
+   sudo -u tribbo .venv/bin/alembic upgrade head
+   sudo systemctl start tribbo-api tribbo-bot
+   ```
+5. Cuando compruebes que todo está bien, borra las tablas apartadas, que tienen datos de la comunidad:
+   ```sql
+   drop schema tribbo_anterior cascade;
+   ```
+
+Prueba una vez la recuperación en `tribo-dev` antes de necesitarla de verdad.
 
 ## Día a día
 
-- **Actualizar** a lo último de `main`, con copia de seguridad previa: `sudo /opt/tribbo/deploy/update.sh`
+- **Actualizar** a lo último de `main`, con copia de seguridad previa: `sudo tribbo-update`. Si avisa de que han cambiado los archivos de `deploy/`, míralos y repite el primer bloque del paso 5.
 - **Ver qué pasa:** `journalctl -u tribbo-bot -n 50` o `journalctl -u tribbo-api -n 50`
 - **Reiniciar:** `sudo systemctl restart tribbo-api tribbo-bot`
 - **Si cambian los comandos de Discord:**

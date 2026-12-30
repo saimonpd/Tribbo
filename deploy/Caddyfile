@@ -1,3 +1,11 @@
+{
+	# Al fallar una petición, Caddy apuntaría la IP y la dirección, que puede llevar un código
+	# de login. Con la web parada, `systemctl status tribbo-api` ya dice qué pasa.
+	log default {
+		exclude http.log.error
+	}
+}
+
 # HTTPS para la red local, con un certificado que crea el propio Caddy.
 tribbo.home.arpa {
 	tls internal

@@ -21,6 +21,9 @@ from tribbo.core.config import Settings, get_settings
 
 logger = logging.getLogger("tribbo.bot")
 
+# Hay que arreglar la configuración: systemd no debe reiniciar el bot en bucle.
+CONFIG_ERROR = 78
+
 
 async def run(config: Settings, *, sync_commands: bool) -> None:
     async with (
@@ -49,10 +52,10 @@ def main() -> int:
         asyncio.run(run(get_settings(), sync_commands=options.sync))
     except discord.LoginFailure:
         logger.error("Discord no acepta la clave del bot. Revisa DISCORD_BOT_TOKEN.")
-        return 1
+        return CONFIG_ERROR
     except discord.PrivilegedIntentsRequired:
         logger.error("Activa «Server Members Intent» en la página del bot en Discord.")
-        return 1
+        return CONFIG_ERROR
     return 0
 
 

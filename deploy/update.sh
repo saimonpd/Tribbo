@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Actualiza Tribbo a lo último de main. Se lanza en la máquina virtual con:
-#   sudo /opt/tribbo/deploy/update.sh
+# Actualiza Tribbo a lo último de main. Se instala en /usr/local/sbin, donde solo escribe root:
+# si se lanzara con sudo desde /opt/tribbo, quien entrara como «tribbo» podría cambiarlo.
+#   sudo tribbo-update
 set -euo pipefail
 cd /opt/tribbo
 
@@ -9,13 +10,18 @@ as_tribbo() { sudo -u tribbo -H "$@"; }
 echo "Copia de seguridad antes de tocar nada…"
 systemctl start tribbo-backup.service
 
+before=$(as_tribbo git rev-parse HEAD)
 as_tribbo git pull --ff-only
 as_tribbo .venv/bin/pip install --quiet -r requirements.lock
-as_tribbo .venv/bin/alembic upgrade head
 
-install -m 644 deploy/*.service deploy/*.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl restart tribbo-api tribbo-bot
+# Con la web y el bot parados, para que nadie use tablas a medio cambiar.
+systemctl stop tribbo-bot tribbo-api
+as_tribbo .venv/bin/alembic upgrade head
+systemctl start tribbo-api tribbo-bot
+
+if ! as_tribbo git diff --quiet "$before" HEAD -- deploy; then
+  echo "AVISO: han cambiado archivos de deploy/. Revísalos e instálalos a mano (paso 5 de la guía)."
+fi
 
 echo "Comprobando que responde…"
 for _ in {1..20}; do

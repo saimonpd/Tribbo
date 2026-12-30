@@ -47,5 +47,5 @@ def test_configuration_errors_are_explained(settings, monkeypatch, caplog, error
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
     monkeypatch.setattr(main_module, "run", run)
     monkeypatch.setattr(discord.utils, "setup_logging", lambda **_options: None)
-    assert main_module.main() == 1
+    assert main_module.main() == main_module.CONFIG_ERROR
     assert text in caplog.text
