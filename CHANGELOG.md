@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Fase 6: panel
+- Estadísticas de 7, 30 y 90 días: miembros, altas y bajas, cuánta gente se queda, sorteos, directos y avisos.
+- Registro de auditoría en frases claras, con filtros por acción, origen, persona y fecha.
+
 ### Fase 5: directos
 - Aviso en Discord al empezar un directo, con mención solo a quien activó los avisos.
 - Si se corta y vuelve en menos de 30 minutos, no se avisa otra vez.

@@ -12,7 +12,8 @@ from alembic.migration import MigrationContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from tribbo.core import audit, raffles
+from tribbo.core import audit, member_events, raffles, stats
+from tribbo.core.audit import Filters
 from tribbo.core.config import get_settings
 from tribbo.core.database import SCHEMA, Base, create_engine, create_session_factory
 from tribbo.core.members import Member
@@ -113,4 +114,23 @@ async def test_raffle_on_postgres(engine):
         await raffles.claim(session, raffle.id, member.id)
         assert await raffles.unclaimed(session, datetime.now(UTC)) == []
         await raffles.delete_expired(session)
+        await session.rollback()
+
+
+async def test_stats_and_audit_search_on_postgres(engine):
+    now = datetime.now(UTC)
+    async with create_session_factory(engine)() as session:
+        for members in (3, 4):  # la segunda sustituye a la primera
+            await stats.save_today(session, members=members, alerts=1, now=now)
+        for days, kind in ((20, "join"), (18, "leave")):
+            when = now - timedelta(days=days)
+            await member_events.record(session, member_id=2**62, kind=kind, occurred_at=when)
+        audit.record(session, source="web", action="prueba", actor_id=2**62)
+        await session.flush()
+        summary = await stats.summary(session, now)
+        assert summary.latest.members == 4
+        assert summary.retention.joined >= 1
+        filters = Filters(actions=("prueba",), person_id=2**62, since=now - timedelta(days=1))
+        [entry] = await audit.search(session, filters)
+        assert await audit.search(session, filters, before_id=entry.id) == []
         await session.rollback()
