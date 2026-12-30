@@ -19,6 +19,7 @@ WELCOME_ROLE = 7
 OTHER_ROLE = 8
 CHANNEL = 50
 RAFFLES_CHANNEL = 51
+STREAMS_CHANNEL = 52
 MODERATOR = 900
 OTHER_GUILD = 999
 NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
@@ -84,9 +85,11 @@ class FakeApi:
         self.errors: dict[str, httpx.Response] = {}
         self.raffle_calls: list[tuple[str, dict[str, Any]]] = []
 
-    def add_task(self, kind: str, **payload: Any) -> int:
+    def add_task(self, kind: str, *, age: timedelta = timedelta(), **payload: Any) -> int:
         task_id = len(self.tasks) + 1
-        self.tasks.append({"id": task_id, "kind": kind, "payload": payload})
+        created_at = (datetime.now(UTC) - age).isoformat()
+        task = {"id": task_id, "kind": kind, "payload": payload, "created_at": created_at}
+        self.tasks.append(task)
         return task_id
 
     def refuse(self, path: str, status: int, detail: str = "Motivo de la API") -> None:

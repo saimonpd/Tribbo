@@ -14,6 +14,7 @@ class BotTask(BaseModel):
     id: int
     kind: str
     payload: dict[str, Any]
+    created_at: datetime
 
 
 class Draw(BaseModel):

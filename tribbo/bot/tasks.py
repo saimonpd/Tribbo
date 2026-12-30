@@ -92,7 +92,8 @@ class Tasks(commands.Cog):
             return False
 
         try:
-            await handler(task.payload)
+            # Cuándo se creó, para no hacer tarde lo que ya no tiene sentido.
+            await handler(task.payload | {"created_at": task.created_at})
         except Exception as error:
             if is_temporary(error):
                 wait = RETRY_WAITS[min(failures, len(RETRY_WAITS) - 1)]

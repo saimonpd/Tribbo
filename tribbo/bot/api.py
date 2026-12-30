@@ -42,6 +42,7 @@ class ServerSettings:
     welcome_role_id: int | None
     welcome_message: str
     raffles_channel_id: int | None
+    streams_channel_id: int | None
 
 
 async def retry[T](call: Callable[[], Awaitable[T]]) -> T:
@@ -199,6 +200,7 @@ class ApiClient:
                 welcome_role_id=_to_id(data["welcome_role_id"]),
                 welcome_message=data["welcome_message"],
                 raffles_channel_id=_to_id(data["raffles_channel_id"]),
+                streams_channel_id=_to_id(data["streams_channel_id"]),
             ),
         )
 

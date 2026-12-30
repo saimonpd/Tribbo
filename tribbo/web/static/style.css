@@ -203,6 +203,33 @@ main .raffles h2 { margin-top: 0; }
 .field label.check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
 .field label.check input { width: 1.5rem; min-height: 1.5rem; height: 1.5rem; margin: 0; flex-shrink: 0; accent-color: var(--color-950); }
 
+/* Directo */
+
+.watch { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; width: 100%; max-width: 56rem; scroll-margin-top: 1rem; }
+.ask { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+/* Twitch pide 400×300 como mínimo. */
+.player { width: 100%; height: clamp(300px, 50vw, 31.5rem); background: var(--color-950); }
+.player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.watch .narrow-only { display: none; }
+/* En pantallas pequeñas, sin los márgenes, para que llegue a los 400 px. */
+@media (max-width: 30rem) {
+  .player { width: calc(100% + 2 * var(--margin)); margin-inline: calc(-1 * var(--margin)); }
+}
+@media (max-width: 399.98px) {
+  .watch .player, .watch .player-only { display: none; }
+  .watch .narrow-only { display: inline-block; }
+}
+
+/* Franja de la portada mientras hay directo */
+
+.live { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; padding: 2rem var(--margin); background: var(--color-950); color: var(--color-50); }
+.home main .live h2 { margin: 0; font-size: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.live-title { max-width: 60ch; font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+.live :focus-visible { outline-color: var(--color-50); }
+.live .button { background: var(--color-500); color: var(--color-950); }
+.live .button:hover { background: var(--color-300); }
+.live .player { outline: 2px solid var(--color-700); }
+
 /* El nombre */
 
 .wordmark { display: block; width: 100%; height: auto; overflow: visible; }
@@ -246,6 +273,7 @@ main .raffles h2 { margin-top: 0; }
 .home main .band h2 { margin: 0; }
 .now .button { margin-top: 1.25rem; }
 .coming .band:nth-of-type(1) { background: var(--color-200); }
+.coming .button { margin-top: 1.25rem; }
 .coming .band:nth-of-type(2) { flex: 1; align-content: start; padding-bottom: 11rem; background: var(--color-100); }
 
 @media (max-width: 45rem) {
@@ -288,6 +316,7 @@ main .raffles h2 { margin-top: 0; }
   .menu a[aria-current], .subnav a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; }
   .field select { appearance: auto; padding-right: 0.8rem; background-image: none; }
   button.button, .notice.saved { border: 2px solid; }
+  .live { border-bottom: 2px solid; }
 }
 
 @media (prefers-reduced-motion: reduce) {
