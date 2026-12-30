@@ -35,12 +35,12 @@ aria-describedby="{{ name }}-help{% if warning %} {{ name }}-warning{% endif %}{
 </div>
 {% endmacro %}
 
-{% macro textarea_field(name, label, help, value, error="", rows=5) %}
+{% macro textarea_field(name, label, help, value, error="", rows=5, required=false) %}
 <div class="field">
-  <label for="{{ name }}">{{ label }}</label>
+  <label for="{{ name }}">{{ label }}{% if required %} (obligatorio){% endif %}</label>
   {{ messages(name, help, "", error) }}
   {# El salto tras la etiqueta se lo come el navegador; así no se pierde uno escrito. #}
-  <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" {{ described(name, "", error) }}>
+  <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" {{ described(name, "", error) }}{% if required %} aria-required="true"{% endif %}>
 {{ value }}</textarea>
 </div>
 {% endmacro %}

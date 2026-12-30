@@ -1,5 +1,8 @@
 """Botón de avisos de directos."""
 
+from types import SimpleNamespace
+
+import aiohttp
 import discord
 import pytest
 from fakes import ALERTS_ROLE, BOT, CHANNEL, HOME, http_error, member, settle, user
@@ -19,6 +22,7 @@ def answers(monkeypatch):
         seen.append((text, ephemeral))
 
     monkeypatch.setattr(discord.InteractionResponse, "defer", defer)
+    monkeypatch.setattr(discord.InteractionResponse, "send_message", send)
     monkeypatch.setattr(discord.Webhook, "send", send)
     return seen
 
@@ -75,9 +79,23 @@ async def test_pressing_again_turns_alerts_off(server, answers):
     [
         (http_error(discord.Forbidden, 403, 50013), alerts.NOT_ALLOWED),
         (http_error(discord.DiscordServerError, 503, 0), alerts.FAILED),
+        (aiohttp.ClientConnectionError(), alerts.FAILED),
+        (TimeoutError(), alerts.FAILED),
     ],
 )
 async def test_failures_are_explained_in_private(server, answers, error, text):
     server.role_error = error
     await press(server)
     assert answers[-1] == (text, True)
+
+
+async def test_pressing_too_fast_does_not_reach_discord(server, answers, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(alerts, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    await press(server)
+    await press(server)
+    assert len(server.role_changes) == 1
+    assert answers[-1] == (alerts.TOO_FAST, True)
+    now[0] += alerts.WAIT_SECONDS
+    await press(server)
+    assert len(server.role_changes) == 2

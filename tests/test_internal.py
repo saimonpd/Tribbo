@@ -83,3 +83,12 @@ async def test_unknown_internal_paths_answer_json(bot):
     response = await bot.get("/internal/no-existe")
     assert response.status_code == 404
     assert response.json() == {"detail": "Not Found"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{"Content-Length": "200000"}, {"Transfer-Encoding": "chunked"}, {"Content-Length": "x"}],
+)
+async def test_huge_bodies_are_rejected_before_reading_them(bot, headers):
+    response = await bot.post("/internal/audit", content=b"{}", headers=headers)
+    assert response.status_code == 413

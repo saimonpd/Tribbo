@@ -26,6 +26,8 @@ async def test_changes_are_saved_and_audited_once(sessions):
         assert (await server_settings.get(session)).welcome_channel_id == 9
         entry = (await session.scalars(select(AuditEntry))).one()
     assert (entry.action, entry.actor_id) == ("settings.update", 1)
+    change = {"before": None, "after": "9"}
+    assert entry.details == {"changed": {"welcome_channel_id": change, "welcome_message": None}}
 
 
 @pytest.mark.parametrize("message", ["", "   ", "a" * 1001])

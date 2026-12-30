@@ -277,3 +277,6 @@ button.button { min-height: 3rem; border: 0; font-family: inherit; line-height: 
 @media (prefers-reduced-motion: reduce) {
   .pupil { transition: none; }
 }
+
+/* Al saltar desde el resumen de errores, que se vean también la etiqueta y la ayuda. */
+.field select, .field textarea, .field input { scroll-margin-top: 10rem; }

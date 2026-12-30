@@ -35,6 +35,8 @@ Con la web encendida, en otra terminal:
 ```
 `--sync` registra los comandos en Discord. Solo hace falta la primera vez y cuando cambien.
 
+Mientras el bot está apagado no se saluda ni se registra a quien entra o sale. La auditoría sí se pone al día al volver.
+
 ## Fases
 
 1. Base del proyecto

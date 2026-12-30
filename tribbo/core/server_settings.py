@@ -34,11 +34,16 @@ async def update(session: AsyncSession, changes: Changes, *, actor_id: int) -> l
     if not message or len(message) > MAX_WELCOME:
         raise ValueError(f"El mensaje debe tener entre 1 y {MAX_WELCOME} caracteres")
     settings = await get(session)
-    changed = []
+    changed: dict[str, dict[str, str | None] | None] = {}
     for name, value in (vars(changes) | {"welcome_message": message}).items():
-        if getattr(settings, name) != value:
+        before = getattr(settings, name)
+        if before != value:
             setattr(settings, name, value)
-            changed.append(name)
+            # Del mensaje basta con saber que cambió; de canales y roles, cuál era y cuál es.
+            is_id = name != "welcome_message"
+            changed[name] = (
+                {"before": _as_text(before), "after": _as_text(value)} if is_id else None
+            )
     if changed:
         audit.record(
             session,
@@ -47,4 +52,8 @@ async def update(session: AsyncSession, changes: Changes, *, actor_id: int) -> l
             actor_id=actor_id,
             details={"changed": changed},
         )
-    return changed
+    return list(changed)
+
+
+def _as_text(id_: int | None) -> str | None:
+    return None if id_ is None else str(id_)
