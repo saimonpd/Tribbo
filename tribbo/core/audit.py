@@ -10,11 +10,13 @@ from tribbo.core.models import AuditEntry
 
 RETENTION = timedelta(days=90)
 
+Source = Literal["discord", "web"]
+
 
 def record(
     session: AsyncSession,
     *,
-    source: Literal["discord", "web"],
+    source: Source,
     action: str,
     actor_id: int | None = None,
     target_id: int | None = None,
