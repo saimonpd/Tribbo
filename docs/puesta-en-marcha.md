@@ -1,0 +1,152 @@
+# Poner Tribbo en marcha en el servidor
+
+Guía para una máquina virtual nueva con **Ubuntu Server** en Proxmox. Al acabar, la web y el bot se encienden solos, la web va con HTTPS en tu red y hay una copia de seguridad cada día.
+
+> Haz antes las pruebas en tu portátil con el servidor de Discord de pruebas. Aquí se usa el servidor de verdad.
+
+## 1. La máquina virtual
+
+En Proxmox: 2 núcleos, 2 GB de memoria y 20 GB de disco sobran. Ponle una **IP fija**, porque la necesitarás en el paso 6.
+
+## 2. Programas
+
+Entra en la máquina y ejecuta:
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git curl ca-certificates python3-venv postgresql-common
+```
+
+**Python 3.13 o más nuevo.** Mira qué versión trae tu Ubuntu:
+```bash
+python3 --version
+```
+Si es más antigua, instala la 3.13 desde el repositorio [deadsnakes](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) y usa `python3.13` en el paso 3:
+```bash
+sudo add-apt-repository -y ppa:deadsnakes/ppa
+sudo apt install -y python3.13 python3.13-venv
+```
+
+**`pg_dump` 17**, para las copias. Debe ser de la versión de tu base de datos o más nuevo:
+```bash
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+sudo apt install -y postgresql-client-17
+pg_dump --version
+```
+
+**Caddy**, que pone el HTTPS. Sigue los pasos para Ubuntu de [su página](https://caddyserver.com/docs/install#debian-ubuntu-raspbian).
+
+## 3. Tribbo
+
+```bash
+sudo useradd --system --home-dir /opt/tribbo --shell /usr/sbin/nologin tribbo
+sudo install -d -o tribbo -g tribbo -m 750 /opt/tribbo
+sudo install -d -o tribbo -g tribbo -m 700 /var/backups/tribbo
+sudo -u tribbo git clone https://github.com/saimonpd/Tribbo.git /opt/tribbo
+cd /opt/tribbo
+sudo -u tribbo python3.13 -m venv .venv
+sudo -u tribbo .venv/bin/pip install -r requirements.lock
+```
+
+## 4. Las claves de producción
+
+Crea **otra aplicación de Discord** para el servidor de verdad, siguiendo la [guía de Discord y Twitch](crear-aplicaciones.md). Así las pruebas de tu portátil no se mezclan con la comunidad. La de Twitch puede ser la misma.
+
+```bash
+sudo -u tribbo cp .env.example .env
+sudo -u tribbo chmod 600 .env
+sudo -u tribbo nano .env
+```
+
+Cambia respecto a tu portátil:
+
+- `ENVIRONMENT=production`
+- `DISCORD_REDIRECT_URI=https://tribbo.home.arpa/auth/discord/callback`. Añade esa misma dirección en **Redirects**, en el portal de Discord.
+- Los ID del servidor y de los roles de verdad. En `DISCORD_SUB_ROLE_ID`, el rol que crea la integración de Twitch.
+- `DATABASE_URL`: la cadena **Session pooler** del proyecto `tribo-prod`.
+- `SESSION_SECRET` e `INTERNAL_API_TOKEN`: genera unas nuevas, no copies las del portátil.
+- `API_BASE_URL` se queda en `http://localhost:8000`.
+
+Compruébalo todo y crea las tablas:
+```bash
+sudo -u tribbo .venv/bin/python scripts/check_env.py --online
+sudo -u tribbo .venv/bin/alembic upgrade head
+```
+
+Registra los comandos del bot. Cuando salga «Bot conectado», páralo con **Ctrl + C**:
+```bash
+sudo -u tribbo .venv/bin/python -m tribbo.bot --sync
+```
+
+## 5. Que se encienda solo
+
+```bash
+sudo install -m 644 deploy/*.service deploy/*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tribbo-api tribbo-bot tribbo-backup.timer
+systemctl status tribbo-api tribbo-bot
+curl http://127.0.0.1:8000/health
+```
+
+## 6. HTTPS en tu red
+
+```bash
+sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+`home.arpa` es un nombre reservado para redes de casa, así que no hace falta comprar nada. En cada equipo que vaya a entrar:
+
+1. **Que sepa dónde está.** Lo más cómodo es añadir `tribbo.home.arpa` con la IP de la máquina en el DNS de tu router. Si no te deja, en un Mac o Linux añade esta línea a `/etc/hosts`, con la IP de tu máquina:
+   ```
+   IP-DE-LA-MAQUINA tribbo.home.arpa
+   ```
+2. **Que se fíe del certificado.** Copia el certificado raíz de Caddy desde la máquina:
+   ```bash
+   sudo cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
+   ```
+   Guárdalo como `tribbo-raiz.crt` en tu equipo. En Mac, ábrelo con **Acceso a Llaveros** y márcalo como **Confiar siempre**. Instálalo solo en equipos tuyos: quien controle la máquina virtual podría crear certificados válidos para ellos.
+
+Abre <https://tribbo.home.arpa>, entra con Discord y mira el panel.
+
+**No abras puertos de tu router hacia esta máquina.** Tribbo está pensado para tu red.
+
+Si usas cortafuegos en la máquina, permite solo SSH y HTTPS desde tu red:
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 443/tcp
+sudo ufw allow 80/tcp
+sudo ufw enable
+```
+
+## 7. Copias de seguridad
+
+Se hacen cada día a las 5:00 en `/var/backups/tribbo` y se guardan 14 días. Prueba la primera ahora:
+```bash
+sudo systemctl start tribbo-backup.service
+sudo ls -lh /var/backups/tribbo
+```
+
+Están en la misma máquina que Tribbo. Añade la máquina virtual a las copias de Proxmox, a ser posible en otro disco.
+
+**Recuperar una copia.** Prueba antes en una base de datos vacía: la orden borra las tablas de Tribbo y pone las de la copia.
+```bash
+sudo systemctl stop tribbo-api tribbo-bot
+sudo -u tribbo pg_restore --clean --if-exists --no-owner \
+  --dbname "postgresql://USUARIO@SERVIDOR:5432/postgres?sslmode=require" \
+  /var/backups/tribbo/NOMBRE-DE-LA-COPIA.dump
+sudo systemctl start tribbo-api tribbo-bot
+```
+El usuario y el servidor están en la cadena de Supabase. Te pedirá la contraseña: no la escribas en la orden.
+
+## Día a día
+
+- **Actualizar** a lo último de `main`, con copia de seguridad previa: `sudo /opt/tribbo/deploy/update.sh`
+- **Ver qué pasa:** `journalctl -u tribbo-bot -n 50` o `journalctl -u tribbo-api -n 50`
+- **Reiniciar:** `sudo systemctl restart tribbo-api tribbo-bot`
+- **Si cambian los comandos de Discord:**
+  ```bash
+  sudo systemctl stop tribbo-bot
+  cd /opt/tribbo && sudo -u tribbo .venv/bin/python -m tribbo.bot --sync
+  sudo systemctl start tribbo-bot
+  ```
+- **Cerrar todas las sesiones de la web:** cambia `SESSION_SECRET` en `.env` y reinicia `tribbo-api`.

@@ -1,0 +1,22 @@
+[Unit]
+Description=Tribbo: bot de Discord
+After=network-online.target tribbo-api.service
+Wants=network-online.target tribbo-api.service
+
+[Service]
+User=tribbo
+WorkingDirectory=/opt/tribbo
+ExecStart=/opt/tribbo/.venv/bin/python -m tribbo.bot
+Restart=always
+# Reiniciar muy seguido puede agotar los inicios de sesión diarios que da Discord.
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+# HTTPS para la red local, con un certificado que crea el propio Caddy.
+tribbo.home.arpa {
+	tls internal
+
+	# La API interna es solo para el bot, que entra por 127.0.0.1.
+	@internal path /internal /internal/*
+	respond @internal 404
+
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+}
