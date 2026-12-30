@@ -61,7 +61,8 @@ async def test_ids_travel_as_text(bot, sessions):
 
 async def test_member_events_are_saved(bot, sessions):
     event = {"member_id": "7", "kind": "join", "occurred_at": NOW}
-    assert (await bot.post("/internal/members/events", json=event)).status_code == 204
+    for _ in range(2):  # un reintento del bot no cuenta dos veces
+        assert (await bot.post("/internal/members/events", json=event)).status_code == 204
     bad = event | {"kind": "otra"}
     assert (await bot.post("/internal/members/events", json=bad)).status_code == 422
     async with sessions() as session:
